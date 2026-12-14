@@ -1,11 +1,8 @@
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 
-const ARTICLE_FIELDS = Object.freeze({
-  title: 120,
-  description: 2000,
-  category: 60,
-  author: 100
-})
+import { ARTICLE_FIELDS } from '../constants/articleFields.mjs'
+
+const { ObjectId } = Types
 
 const MAX_BATCH_SIZE = 50
 

@@ -1,5 +1,5 @@
 import { app } from './app.mjs'
-import { connectToDatabase } from './config/database.mjs'
+import { connectMongooseDatabase } from './config/mongooseDatabase.mjs'
 import { startServer } from './config/serverLifecycle.mjs'
 
 const PORT = 3000
@@ -7,7 +7,7 @@ const HOST = process.env.HOST || '127.0.0.1'
 
 const { server, shutdown } = await startServer({
   app,
-  connect: connectToDatabase,
+  connect: connectMongooseDatabase,
   port: PORT,
   host: HOST
 }).catch(() => {
@@ -15,7 +15,7 @@ const { server, shutdown } = await startServer({
   process.exit(1)
 })
 
-console.log('[DATABASE] MongoDB connected')
+console.log('[DATABASE] Mongoose connected')
 console.log(`Server listening on http://${HOST}:${PORT}`)
 console.log(`\nRoutes:
   GET                 /

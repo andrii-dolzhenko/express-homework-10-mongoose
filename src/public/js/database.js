@@ -49,7 +49,7 @@
     title: 'CRUD example',
     description: 'Example MongoDB document.',
     category: 'Temporary',
-    author: 'HW09 Workspace'
+    author: 'HW10 Workspace'
   }
 
   const operations = {
@@ -75,7 +75,7 @@
       suffix: '/many',
       confirm: true,
       example: {
-        filter: { category: 'Temporary', author: 'HW09 Workspace' },
+        filter: { category: 'Temporary', author: 'HW10 Workspace' },
         update: { category: 'Updated' }
       }
     },
@@ -98,7 +98,7 @@
       suffix: '/many',
       confirm: true,
       example: {
-        filter: { category: 'Temporary', author: 'HW09 Workspace' }
+        filter: { category: 'Temporary', author: 'HW10 Workspace' }
       }
     }
   }

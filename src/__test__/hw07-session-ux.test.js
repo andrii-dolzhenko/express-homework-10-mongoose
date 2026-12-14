@@ -1,3 +1,4 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { randomUUID } from 'node:crypto'
 import { describe, expect, test, vi } from 'vitest'
 import request from 'supertest'
@@ -107,11 +108,7 @@ describe('HW07 session lifetime and UX', () => {
   test('explains session inactivity limits in the workspace', async () => {
     app.locals.database = {
       databaseName: 'express_studio_hw07',
-      collection: vi.fn().mockReturnValue({
-        find: vi.fn().mockReturnValue({
-          toArray: vi.fn().mockResolvedValue([])
-        })
-      })
+      Article: { find: vi.fn().mockReturnValue(mockQuery()) }
     }
 
     try {

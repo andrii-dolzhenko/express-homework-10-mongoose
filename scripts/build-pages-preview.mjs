@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom'
 import { app } from '../src/app.mjs'
 
 const OUTPUT = resolve('.pages-dist')
-const BASE = (process.env.PAGES_BASE_PATH || '/express-homework-09-docker-mongodb').replace(/\/$/, '')
+const BASE = (process.env.PAGES_BASE_PATH || '/express-homework-10-mongoose').replace(/\/$/, '')
 
 
 if (!/^\/[a-zA-Z0-9/_-]+$/.test(BASE)) {
@@ -17,8 +17,8 @@ if (!/^\/[a-zA-Z0-9/_-]+$/.test(BASE)) {
 const previewArticles = [
   {
     _id: '000000000000000000000001',
-    title: 'Getting Started with MongoDB',
-    description: 'Connecting Express to a MongoDB container.',
+    title: 'Getting Started with Mongoose',
+    description: 'Using Mongoose schemas and models with MongoDB.',
     category: 'Database',
     author: 'Express Studio'
   },
@@ -39,19 +39,16 @@ const previewArticles = [
 ]
 
 app.locals.database = {
-  databaseName: 'express_studio_hw09',
-  collection(name) {
-    if (name !== 'articles') {
-      throw new Error('Unexpected preview collection: ' + name)
-    }
-
-    return {
-      find() {
-        return {
-          async toArray() {
-            return previewArticles
-          }
-        }
+  databaseName: 'express_studio_hw10',
+  // Static fixtures implement only the read query used by the workspace.
+  Article: {
+    find() {
+      return {
+        sort() { return this },
+        limit() { return this },
+        maxTimeMS() { return this },
+        lean() { return this },
+        async exec() { return previewArticles }
       }
     }
   }

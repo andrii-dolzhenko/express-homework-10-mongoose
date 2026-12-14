@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 const base = 'http://127.0.0.1:3000'
 const source = new URL('../src/controllers/root.mjs', import.meta.url)
 const original = readFileSync(source, 'utf8')
-const welcome = 'Welcome to Express Studio - Docker and MongoDB'
+const welcome = 'Welcome to Express Studio - Mongoose ODM'
 const changed = `${welcome} - Hot Reload Verified`
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
 const compose = (...args) => docker('compose', ...args)

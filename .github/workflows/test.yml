@@ -1,4 +1,4 @@
-name: CI · Express Homework 09
+name: CI · Express Homework 10
 
 on:
   pull_request:
@@ -62,7 +62,7 @@ jobs:
           docker compose up --build -d --wait --wait-timeout 180
 
       - name: Run container regression suite
-        run: docker compose exec -T app yarn test --maxWorkers=2
+        run: docker compose exec -T app yarn test --maxWorkers=1
 
       - name: Seed and verify live database
         run: bash scripts/smoke-docker.sh

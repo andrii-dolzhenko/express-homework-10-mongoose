@@ -22,7 +22,7 @@ describe('HW06 consistent responsive header', () => {
     expect(nav).toContain(`href="${current === 'Demo' ? '/demo' : current === 'Users' ? '/users' : '/articles'}" aria-current="page"`)
     expect(response.text).toContain('action="/theme"')
     expect(response.text).toContain('aria-label="Choose color theme"')
-    expect(response.text).toContain('MONGODB')
+    expect(response.text).toContain('EXPRESS / HOMEWORK 10 / MONGOOSE')
   })
 
   test('theme form on /demo redirects safely back to /demo', async () => {

@@ -91,7 +91,7 @@ describe('HW06 server lifecycle', () => {
     expect(dependencies.app.locals.database).toBeUndefined()
   })
 
-  test('closes MongoClient when the HTTP port is already occupied', async () => {
+  test('closes database resource when the HTTP port is already occupied', async () => {
     const blocker = createServer()
 
     await new Promise((resolve, reject) => {
@@ -117,7 +117,7 @@ describe('HW06 server lifecycle', () => {
     }
   })
 
-  test('closes the HTTP server and MongoClient during shutdown', async () => {
+  test('closes the HTTP server and database resource during shutdown', async () => {
     const dependencies = createDependencies()
     const { server, shutdown } = await start(dependencies)
 
@@ -146,7 +146,7 @@ describe('HW06 server lifecycle', () => {
       .toHaveBeenCalledTimes(1)
   })
 
-  test('propagates a controlled MongoClient shutdown failure', async () => {
+  test('propagates a controlled database resource shutdown failure', async () => {
     const dependencies = createDependencies()
     const { server, shutdown } = await start(dependencies)
 

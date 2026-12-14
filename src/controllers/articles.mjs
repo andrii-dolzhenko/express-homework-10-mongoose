@@ -11,55 +11,6 @@ export function listArticles(req, res) {
   res.status(200).json(allArticles)
 }
 
-function normalizeText(value, fallback = '') {
-  if (typeof value !== 'string') return fallback
-  return value.trim() || fallback
-}
-
-function normalizeDatabaseArticle(article) {
-  return {
-    _id: article._id,
-    title: normalizeText(article.title, 'Untitled article'),
-    description: normalizeText(article.description),
-    category: normalizeText(article.category, 'ARTICLE'),
-    author: normalizeText(article.author)
-  }
-}
-
-export async function listDatabaseArticles(req, res) {
-  const database = req.app.locals.database
-
-  if (!database) {
-    return res.status(503).send('Database unavailable')
-  }
-
-  try {
-    const documents = await database.collection('articles')
-      .find({}, {
-        sort: { _id: 1 },
-        limit: 100,
-        projection: {
-          _id: 1,
-          title: 1,
-          description: 1,
-          category: 1,
-          author: 1
-        }
-      })
-      .toArray()
-
-    const articles = documents.map(normalizeDatabaseArticle)
-
-    return res.status(200).render('articles/database.ejs', {
-      articles,
-      databaseName: database.databaseName
-    })
-  } catch {
-    console.error('[DATABASE] Failed to read articles')
-    return res.status(503).send('Database unavailable')
-  }
-}
-
 export function createArticle(req, res) {
   const { title } = req.body
   if (!title || typeof title !== 'string' || title.trim() === '') {

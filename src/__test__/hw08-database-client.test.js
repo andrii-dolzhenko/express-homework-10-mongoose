@@ -1,3 +1,4 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { readFileSync } from 'node:fs'
 import { TextDecoder, TextEncoder } from 'node:util'
 import { ReadableStream } from 'node:stream/web'
@@ -119,11 +120,7 @@ async function mount(authenticated = false) {
 beforeAll(async () => {
   app.locals.database = {
     databaseName: 'express_studio_hw08',
-    collection: () => ({
-      find: () => ({
-        toArray: async () => []
-      })
-    })
+    Article: { find: vi.fn().mockReturnValue(mockQuery()) }
   }
 
   try {

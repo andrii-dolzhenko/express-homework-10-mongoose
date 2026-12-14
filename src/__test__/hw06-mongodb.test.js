@@ -1,3 +1,4 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { describe, expect, test, beforeEach, afterEach, vi } from 'vitest'
 import request from 'supertest'
 import { app } from '../app.mjs'
@@ -22,16 +23,16 @@ const documents = [
 ]
 
 function mockDatabase(records = documents) {
-  const toArray = vi.fn().mockResolvedValue(records)
-  const find = vi.fn().mockReturnValue({ toArray })
-  const collection = vi.fn().mockReturnValue({ find })
+  const exec = vi.fn().mockResolvedValue(records)
+  const query = mockQuery({ exec })
+  const find = vi.fn().mockReturnValue(query)
 
   app.locals.database = {
     databaseName: 'express_studio_hw07',
-    collection
+    Article: { find }
   }
 
-  return { collection, find, toArray }
+  return { find, exec, query }
 }
 
 describe('HW06 MongoDB articles', () => {
@@ -56,7 +57,7 @@ describe('HW06 MongoDB articles', () => {
 
     expect(response.headers['content-type']).toMatch(/^text\/html/)
     expect(response.text).toContain('<!DOCTYPE html>')
-    expect(response.text).toContain('MongoDB article library')
+    expect(response.text).toContain('Mongoose article library')
   })
 
   test('renders all document fields and the document count', async () => {
@@ -86,9 +87,9 @@ describe('HW06 MongoDB articles', () => {
   })
 
   test('returns 503 when the database query fails', async () => {
-    const { toArray } = mockDatabase()
+    const { exec } = mockDatabase()
 
-    toArray.mockRejectedValueOnce(new Error('Sensitive database error'))
+    exec.mockRejectedValueOnce(new Error('Sensitive database error'))
 
     const response = await request(app).get(DATABASE_ROUTE)
 
@@ -107,23 +108,22 @@ describe('HW06 MongoDB articles', () => {
   })
 
   test('reads the articles collection using a fixed filter and projection', async () => {
-    const { collection, find, toArray } = mockDatabase()
+    const { find, exec, query } = mockDatabase()
 
     await request(app).get(DATABASE_ROUTE)
 
-    expect(collection).toHaveBeenCalledExactlyOnceWith('articles')
     expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      limit: 100,
-      projection: {
-        _id: 1,
-        title: 1,
-        description: 1,
-        category: 1,
-        author: 1
-      }
+      _id: 1,
+      title: 1,
+      description: 1,
+      category: 1,
+      author: 1
     })
-    expect(toArray).toHaveBeenCalledTimes(1)
+    expect(query.sort).toHaveBeenCalledExactlyOnceWith({ _id: 1 })
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(100)
+    expect(query.maxTimeMS).toHaveBeenCalledExactlyOnceWith(10000)
+    expect(query.lean).toHaveBeenCalledTimes(1)
+    expect(exec).toHaveBeenCalledTimes(1)
   })
 
   test('escapes potentially unsafe HTML in document fields', async () => {
@@ -167,7 +167,7 @@ describe('HW06 MongoDB articles', () => {
       'href="/articles/database" aria-current="page"'
     )
 
-    expect(response.text).toContain('MONGODB')
+    expect(response.text).toContain('EXPRESS / HOMEWORK 10 / MONGOOSE')
   })
 
   test('renders the dark theme stored in the browser cookie', async () => {

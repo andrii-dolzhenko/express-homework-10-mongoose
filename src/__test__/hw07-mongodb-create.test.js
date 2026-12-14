@@ -4,9 +4,11 @@ import {
   beforeEach, afterEach, vi
 } from 'vitest'
 import request from 'supertest'
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 import { app } from '../app.mjs'
 import { accounts } from '../data/accounts.mjs'
+
+const { ObjectId } = Types
 
 const ROUTE = '/articles/database'
 const HEADER = 'X-Database-Request'
@@ -22,7 +24,6 @@ let agent
 let email
 let insertOne
 let insertMany
-let collection
 
 function post(path = ROUTE) {
   return agent.post(path).set(HEADER, 'true')
@@ -39,8 +40,7 @@ describe('HW07 MongoDB create operations', () => {
     expect(registration.status).toBe(201)
 
     insertOne = vi.fn().mockResolvedValue({
-      acknowledged: true,
-      insertedId: new ObjectId()
+      _id: new ObjectId()
     })
 
     insertMany = vi.fn().mockImplementation(async documents => ({
@@ -51,14 +51,12 @@ describe('HW07 MongoDB create operations', () => {
       )
     }))
 
-    collection = vi.fn().mockReturnValue({
-      insertOne,
-      insertMany
-    })
-
     app.locals.database = {
       databaseName: 'express_studio_hw07',
-      collection
+      Article: {
+        insertOne,
+        insertMany
+      }
     }
   })
 
@@ -73,8 +71,7 @@ describe('HW07 MongoDB create operations', () => {
     expect(response.status).toBe(201)
     expect(response.body.acknowledged).toBe(true)
     expect(response.body.insertedId).toMatch(/^[a-f0-9]{24}$/)
-    expect(collection).toHaveBeenCalledExactlyOnceWith('articles')
-    expect(insertOne).toHaveBeenCalledExactlyOnceWith(ARTICLE)
+    expect(insertOne).toHaveBeenCalledExactlyOnceWith(ARTICLE, { w: 1 })
   })
 
   test('trims article text fields before insertion', async () => {
@@ -84,7 +81,7 @@ describe('HW07 MongoDB create operations', () => {
     })
 
     expect(response.status).toBe(201)
-    expect(insertOne).toHaveBeenCalledExactlyOnceWith(ARTICLE)
+    expect(insertOne).toHaveBeenCalledExactlyOnceWith(ARTICLE, { w: 1 })
   })
 
   test('creates multiple documents using insertMany', async () => {
@@ -101,7 +98,7 @@ describe('HW07 MongoDB create operations', () => {
 
     expect(insertMany).toHaveBeenCalledExactlyOnceWith(
       documents,
-      { ordered: true }
+      { ordered: true, rawResult: true, w: 1 }
     )
   })
 
@@ -121,7 +118,8 @@ describe('HW07 MongoDB create operations', () => {
       .send(ARTICLE)
 
     expect(response.status).toBe(401)
-    expect(collection).not.toHaveBeenCalled()
+    expect(insertOne).not.toHaveBeenCalled()
+    expect(insertMany).not.toHaveBeenCalled()
   })
 
   test('rejects unauthenticated batch insertion', async () => {
@@ -143,7 +141,8 @@ describe('HW07 MongoDB create operations', () => {
       .send(ARTICLE)
 
     expect(response.status).toBe(401)
-    expect(collection).not.toHaveBeenCalled()
+    expect(insertOne).not.toHaveBeenCalled()
+    expect(insertMany).not.toHaveBeenCalled()
   })
 
   test('rejects requests without the database request header', async () => {
@@ -185,7 +184,8 @@ describe('HW07 MongoDB create operations', () => {
     const response = await post().send(body)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(insertOne).not.toHaveBeenCalled()
+    expect(insertMany).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -197,7 +197,8 @@ describe('HW07 MongoDB create operations', () => {
     const response = await post(ROUTE + '/many').send(body)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(insertOne).not.toHaveBeenCalled()
+    expect(insertMany).not.toHaveBeenCalled()
   })
 
   test('returns 503 when the database is unavailable', async () => {
@@ -278,6 +279,7 @@ describe('HW07 MongoDB create operations', () => {
 
     expect(response.status).toBe(404)
     expect(response.body.error).toBe('Database route not found')
-    expect(collection).not.toHaveBeenCalled()
+    expect(insertOne).not.toHaveBeenCalled()
+    expect(insertMany).not.toHaveBeenCalled()
   })
 })
