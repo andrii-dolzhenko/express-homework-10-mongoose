@@ -1,0 +1,89 @@
+name: CI · Express Homework 09
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node 24 · Vitest regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Yarn Classic
+        run: npm install --global yarn@1.22.22
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --non-interactive
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          while IFS= read -r -d '' file; do
+            node --check "$file" || exit 1
+          done < <(find src scripts -type f \( -name "*.js" -o -name "*.mjs" -o -name "*.cjs" \) -print0)
+          node --check vitest.config.js
+          node --check vitest.setup.js
+
+      - name: Run Vitest
+        run: yarn test
+
+  docker:
+    name: Docker Compose · integration and regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Node.js for smoke checks
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Validate and start Compose
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 180
+
+      - name: Run container regression suite
+        run: docker compose exec -T app yarn test --maxWorkers=2
+
+      - name: Seed and verify live database
+        run: bash scripts/smoke-docker.sh
+
+      - name: Verify authenticated CRUD
+        run: bash scripts/smoke-crud.sh
+
+      - name: Verify hot reload, graceful shutdown and persistence
+        run: node scripts/smoke-lifecycle.mjs
+
+      - name: Build and verify static preview in container
+        run: |
+          docker compose exec -T app node scripts/build-pages-preview.mjs
+          docker compose exec -T app node scripts/check-pages-preview.mjs
+
+      - name: Container diagnostics
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=100
+
+      - name: Remove CI containers and disposable volumes
+        if: always()
+        run: docker compose down -v

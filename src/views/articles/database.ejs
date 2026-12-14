@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="<%= theme %>">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#11243d">
+    <title>MongoDB | Express Homework 09</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="stylesheet" href="/assets/css/database.css">
+    <script src="/assets/js/database.js" defer></script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="site-header">
+        <div class="container header-inner">
+          <a class="brand" href="/demo" aria-label="Express Studio demo home">
+            <span class="brand-mark" aria-hidden="true">E9</span>
+            <span class="brand-copy"><strong>Express Studio</strong><small>EXPRESS / HOMEWORK 09 / MONGODB</small></span>
+          </a>
+          <nav class="site-nav" aria-label="Main navigation">
+            <a class="nav-link" href="/demo">Demo</a>
+            <a class="nav-link" href="/users">Users</a>
+            <a class="nav-link" href="/articles">Articles</a>
+            <a class="nav-link" href="/articles/database" aria-current="page">Database</a>
+          </nav>
+          <form class="theme-form" action="/theme" method="post" aria-label="Choose color theme">
+            <input type="hidden" name="next" value="<%= currentPath %>">
+            <button class="theme-btn" type="submit" name="theme" value="light" aria-pressed="<%= theme === 'light' ? 'true' : 'false' %>">Light</button>
+            <button class="theme-btn" type="submit" name="theme" value="dark" aria-pressed="<%= theme === 'dark' ? 'true' : 'false' %>">Dark</button>
+          </form>
+        </div>
+      </header>
+      <main class="container page-content">
+        <a class="back-link" href="/demo">← Back to demo</a>
+
+        <section class="page-heading" aria-labelledby="page-title">
+          <p class="eyebrow">MONGODB · INTERACTIVE WORKSPACE</p>
+          <h1 id="page-title">MongoDB article library</h1>
+          <p class="lead">Explore MongoDB documents, stream MongoDB cursors, navigate paginated results and calculate database statistics.</p>
+        </section>
+
+        <section class="database-overview" aria-labelledby="database-info-title">
+          <div>
+            <p class="eyebrow">DATA SOURCE</p>
+            <h2 id="database-info-title">MongoDB</h2>
+            <span class="database-status">Read successful</span>
+          </div>
+          <dl class="database-meta">
+            <div>
+              <dt>Database</dt>
+              <dd><%= databaseName %></dd>
+            </div>
+            <div>
+              <dt>Collection</dt>
+              <dd>articles</dd>
+            </div>
+            <div>
+              <dt>Access</dt>
+              <dd id="database-access">Public read · Authenticated writes</dd>
+            </div>
+          </dl>
+        </section>
+
+        <div id="database-workspace" class="db-workspace">
+          <section class="db-panel db-session" aria-labelledby="db-session-title">
+            <div>
+              <p class="db-eyebrow">PASSPORT SESSION</p>
+              <h2 id="db-session-title">Workspace access</h2>
+              <p id="db-auth-status" role="status">Checking session...</p>
+              <p class="db-hint">Active sessions renew automatically and expire after 30 minutes of inactivity.</p>
+            </div>
+            <div class="db-actions">
+              <a class="db-button" href="/demo">Register / Sign in</a>
+              <button id="db-check-auth" class="db-button" type="button" disabled>Check session</button>
+            </div>
+          </section>
+
+          <section class="db-panel db-analytics" aria-labelledby="db-analytics-title">
+            <div class="db-section-header">
+              <div>
+                <p class="db-eyebrow">AGGREGATION / ANALYTICS</p>
+                <h2 id="db-analytics-title">Collection insights</h2>
+                <p class="db-hint">Statistics use the title, category and author filters from Query &amp; Projection.</p>
+              </div>
+              <button id="db-load-stats" class="db-button db-primary" type="button" disabled>Run aggregation</button>
+            </div>
+
+            <p id="db-stats-status" class="db-hint" role="status">Run aggregation to calculate collection statistics.</p>
+
+            <dl class="db-kpi-grid">
+              <div class="db-kpi">
+                <dt>Total articles</dt>
+                <dd id="db-stats-total">—</dd>
+              </div>
+              <div class="db-kpi">
+                <dt>Unique authors</dt>
+                <dd id="db-stats-authors">—</dd>
+              </div>
+              <div class="db-kpi">
+                <dt>Unique categories</dt>
+                <dd id="db-stats-categories">—</dd>
+              </div>
+              <div class="db-kpi">
+                <dt>Average per category</dt>
+                <dd id="db-stats-average">—</dd>
+              </div>
+            </dl>
+
+            <h3>Category breakdown</h3>
+            <p class="db-hint">Up to 20 categories, ranked by article count. Summary metrics cover the entire matching collection.</p>
+            <p id="db-stats-empty" class="db-hint">No aggregation executed yet.</p>
+            <ul id="db-category-list" class="db-category-list" aria-label="Category statistics" hidden></ul>
+          </section>
+
+          <div class="db-layout">
+            <section class="db-panel" aria-labelledby="db-query-title">
+              <p class="db-eyebrow">01 / READ</p>
+              <h2 id="db-query-title">Query &amp; Projection</h2>
+              <p class="db-hint">Use exact-match filters. Leave them empty to read up to 100 documents.</p>
+
+              <form id="db-query-form">
+                <fieldset id="db-query-fields" disabled>
+                  <legend>Search parameters</legend>
+                  <label for="db-query-title-input">Title</label>
+                  <input id="db-query-title-input" maxlength="120" placeholder="Any title">
+                  <label for="db-query-category">Category</label>
+                  <input id="db-query-category" maxlength="60" placeholder="Any category">
+                  <label for="db-query-author">Author</label>
+                  <input id="db-query-author" maxlength="100" placeholder="Any author">
+                  <label for="db-projection">Projection</label>
+                  <input id="db-projection" placeholder="title,author,-_id" aria-describedby="db-projection-hint">
+                  <p id="db-projection-hint" class="db-hint">Include: title,author. Exclude: -description. Leave empty for all public fields.</p>
+                  <div class="db-actions">
+                    <button class="db-button db-primary" type="submit">Run query</button>
+                    <button class="db-button" type="reset">Clear filters</button>
+                  </div>
+                </fieldset>
+              </form>
+            </section>
+
+            <section class="db-panel" aria-labelledby="db-cursor-title">
+              <p class="db-eyebrow">02 / CURSOR &amp; PAGINATION</p>
+              <h2 id="db-cursor-title">Cursor explorer</h2>
+              <p class="db-hint">Reuse the search filters and projection above. Stream documents sequentially or load a bounded page.</p>
+
+              <form id="db-cursor-form">
+                <fieldset id="db-cursor-fields" disabled>
+                  <legend>Read options</legend>
+                  <div class="db-read-grid">
+                    <div class="db-field">
+                      <label for="db-sort">Sort by</label>
+                      <select id="db-sort">
+                        <option value="_id">ObjectId</option>
+                        <option value="title">Title</option>
+                        <option value="category">Category</option>
+                        <option value="author">Author</option>
+                      </select>
+                    </div>
+                    <div class="db-field">
+                      <label for="db-order">Order</label>
+                      <select id="db-order">
+                        <option value="asc">Ascending</option>
+                        <option value="desc">Descending</option>
+                      </select>
+                    </div>
+                    <div class="db-field">
+                      <label for="db-limit">Limit</label>
+                      <input id="db-limit" type="number" min="1" max="10000" step="1" value="20" required aria-describedby="db-limit-hint">
+                    </div>
+                    <div class="db-field">
+                      <label for="db-skip">Skip</label>
+                      <input id="db-skip" type="number" min="0" max="10000" step="1" value="0" required>
+                    </div>
+                  </div>
+
+                  <p id="db-limit-hint" class="db-hint">Streaming: 1–10,000 documents. Pagination: 1–100 documents. Skip applies only to pagination.</p>
+
+                  <div class="db-actions">
+                    <button id="db-stream" class="db-button db-primary" type="button">Stream documents</button>
+                    <button id="db-load-page" class="db-button" type="submit">Load page</button>
+                    <button id="db-prev-page" class="db-button" type="button" disabled>Previous</button>
+                    <button id="db-next-page" class="db-button" type="button" disabled>Next</button>
+                  </div>
+                </fieldset>
+
+                <div class="db-actions db-stream-actions">
+                  <button id="db-cancel-stream" class="db-button" type="button" disabled>Stop stream</button>
+                </div>
+              </form>
+
+              <p id="db-cursor-status" class="db-hint" role="status">Ready to explore MongoDB cursors.</p>
+
+              <div class="db-stream-summary">
+                <div>
+                  <span class="db-hint">Documents received</span>
+                  <strong id="db-stream-count">0</strong>
+                </div>
+                <div>
+                  <span class="db-hint">Previewed documents</span>
+                  <strong id="db-preview-count">0</strong>
+                </div>
+              </div>
+
+              <h3>NDJSON stream preview</h3>
+              <p class="db-hint">The preview retains only the first 20 documents. The full stream is processed incrementally.</p>
+              <pre id="db-stream-output" class="db-code" tabindex="0">No stream executed yet.</pre>
+            </section>
+
+            <section class="db-panel" aria-labelledby="db-operation-title">
+              <p class="db-eyebrow">03 / WRITE</p>
+              <h2 id="db-operation-title">Document operations</h2>
+              <p class="db-hint">Signed-in users share this educational workspace. Bulk operations may affect multiple documents.</p>
+              <form id="db-operation-form">
+                <fieldset id="db-operation-fields" disabled>
+                  <legend>MongoDB operation</legend>
+                  <label for="db-operation">Method</label>
+                  <select id="db-operation">
+                    <option value="insertOne">insertOne()</option>
+                    <option value="insertMany">insertMany()</option>
+                    <option value="updateOne">updateOne()</option>
+                    <option value="updateMany">updateMany()</option>
+                    <option value="replaceOne">replaceOne()</option>
+                    <option value="deleteOne">deleteOne()</option>
+                    <option value="deleteMany">deleteMany()</option>
+                  </select>
+
+                  <div id="db-id-group" hidden>
+                    <label for="db-document-id">Document ObjectId</label>
+                    <input id="db-document-id" maxlength="24" pattern="[a-fA-F0-9]{24}" placeholder="24 hexadecimal characters">
+                  </div>
+
+                  <div id="db-payload-group">
+                    <label for="db-payload">JSON request body</label>
+                    <textarea id="db-payload" rows="10" spellcheck="false" required></textarea>
+                  </div>
+
+                  <p id="db-operation-hint" class="db-hint">Choose a method to load an example request.</p>
+
+                  <div class="db-actions">
+                    <button id="db-execute" class="db-button db-primary" type="submit" disabled>Execute operation</button>
+                    <button id="db-example" class="db-button" type="button">Load example</button>
+                  </div>
+                </fieldset>
+              </form>
+            </section>
+            <section class="db-panel db-inspector" aria-labelledby="db-inspector-title">
+              <p class="db-eyebrow">04 / HTTP INSPECTOR</p>
+              <h2 id="db-inspector-title">API request &amp; response</h2>
+              <p id="db-feedback" role="status" class="db-hint">Ready to run a query.</p>
+              <h3>Request</h3>
+              <pre id="db-request" class="db-code">GET /articles/database/search</pre>
+              <h3>Response</h3>
+              <pre id="db-response" class="db-code" tabindex="0">No request executed yet.</pre>
+              <a class="db-button" href="/articles/database">Refresh document cards</a>
+              <p class="db-hint">Refresh the document cards after a write to see the current database state.</p>
+            </section>
+          </div>
+        </div>
+
+        <section aria-labelledby="records-title">
+          <div class="section-heading">
+            <h2 id="records-title">Database documents</h2>
+            <span class="count"><%= articles.length %> <%= articles.length === 1 ? 'document' : 'documents' %></span>
+          </div>
+
+          <p class="db-hint">Showing up to 100 documents, ordered by ObjectId.</p>
+
+          <% if (articles.length) { %>
+            <ul class="record-grid">
+              <% articles.forEach((article) => { %>
+                <li>
+                  <article class="record-card database-card">
+                    <span class="record-kicker"><%= article.category || 'ARTICLE' %></span>
+                    <h3 class="record-title"><%= article.title || 'Untitled article' %></h3>
+                    <p class="database-description"><%= article.description || '' %></p>
+                    <% if (article.author) { %>
+                      <p class="database-author">By <%= article.author %></p>
+                    <% } %>
+                    <span class="record-id">ObjectId: <%= article._id %></span>
+                  </article>
+                </li>
+              <% }) %>
+            </ul>
+          <% } else { %>
+            <p class="empty-state">No articles found in the MongoDB collection.</p>
+          <% } %>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <div class="container footer-inner"><span>Copyright © 2026 Andrii Dolzhenko.</span></div>
+      </footer>
+    </div>
+  </body>
+</html>

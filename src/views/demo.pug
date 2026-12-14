@@ -1,0 +1,179 @@
+doctype html
+html(lang="en" data-theme=theme)
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    meta(name="theme-color" content="#11243d")
+    meta(name="description" content="Interactive Express Homework 09 demo: Docker Compose, MongoDB cursors, pagination, aggregation, CRUD and Passport authentication")
+    title Interactive Demo | Express Homework 09
+    link(rel="icon" href="/favicon.ico" sizes="any")
+    link(rel="stylesheet" href="/assets/css/styles.css")
+    link(rel="stylesheet" href="/assets/css/demo.css")
+    script(src="/assets/js/demo.js" defer)
+  body
+    .site-shell
+      header.site-header
+        .container.header-inner
+          a.brand(href="/demo" aria-label="Express Studio demo home")
+            span.brand-mark(aria-hidden="true") E9
+            span.brand-copy
+              strong Express Studio
+              small EXPRESS / HOMEWORK 09 / MONGODB
+          nav.site-nav(aria-label="Main navigation")
+            a.nav-link(href="/demo" aria-current="page") Demo
+            a.nav-link(href="/users") Users
+            a.nav-link(href="/articles") Articles
+            a.nav-link(href="/articles/database") Database
+          form.theme-form(action="/theme" method="post" aria-label="Choose color theme")
+            input(type="hidden" name="next" value="/demo")
+            button.theme-btn(type="submit" name="theme" value="light" aria-pressed=String(theme === "light")) Light
+            button.theme-btn(type="submit" name="theme" value="dark" aria-pressed=String(theme === "dark")) Dark
+      main.container.demo-main
+        section.demo-intro(aria-labelledby="demo-title")
+          .demo-intro-copy
+            p.eyebrow LOCAL · LIVE EXPRESS SERVER
+            h1#demo-title Containerized data, made visible.
+            p.lead Run Express and MongoDB with Docker Compose. Explore cursor streaming, sorted pagination and aggregation analytics. Manage documents securely through Passport authentication and server-side sessions.
+            .demo-tags(role="group" aria-label="Implemented features")
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Docker Compose
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  MongoDB
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  NDJSON Streaming
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Sort / Limit / Skip
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Aggregation Pipeline
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Passport Local
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Server sessions
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  HttpOnly cookie
+          .intro-decoration(aria-hidden="true")
+            span.decoration-ring
+            span.decoration-center E9
+        .demo-layout
+          .demo-main-column
+            section.demo-panel(aria-labelledby="theme-title")
+              .panel-heading
+                .step-number 01
+                .panel-heading-copy
+                  p.panel-eyebrow PREFERENCE
+                  h2#theme-title Choose your theme
+              p.panel-description The preference is saved in an HttpOnly cookie and shared by the PUG and EJS pages.
+              .theme-options(role="group" aria-label="Choose theme")
+                button.demo-theme-choice(type="button" data-theme-choice="light" aria-pressed=String(theme === 'light'))
+                  span.theme-choice-icon(aria-hidden="true") ☀
+                  span Light
+                button.demo-theme-choice(type="button" data-theme-choice="dark" aria-pressed=String(theme === 'dark'))
+                  span.theme-choice-icon(aria-hidden="true") ☾
+                  span Dark
+              p#theme-feedback.demo-feedback(role="status" aria-live="polite") Current preference: #{theme}.
+            section.demo-panel(aria-labelledby="auth-title")
+              .panel-heading
+                .step-number 02
+                .panel-heading-copy
+                  p.panel-eyebrow AUTHENTICATION
+                  h2#auth-title Create an account or sign in
+              .demo-tabs(role="group" aria-label="Authentication method")
+                button.demo-tab(type="button" aria-pressed="true" data-auth-mode="register") Register
+                button.demo-tab(type="button" aria-pressed="false" data-auth-mode="login") Sign in
+              form#auth-form.demo-form
+                label(for="demo-email") Email
+                input#demo-email(type="email" name="email" autocomplete="email" maxlength="254" placeholder="e.g. demo@example.com" required)
+                label(for="demo-password") Password
+                input#demo-password(type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="At least 8 characters" required)
+                p.form-hint Use a valid email address and a password of at least 8 characters. Passwords are stored as bcrypt hashes.
+                button#auth-submit.demo-primary-button(type="submit") Create account
+              p#auth-feedback.demo-feedback(role="status" aria-live="polite")
+            section.demo-panel(aria-labelledby="access-title")
+              .panel-heading
+                .step-number 03
+                .panel-heading-copy
+                  p.panel-eyebrow PROTECTED ENDPOINT
+                  h2#access-title Verify your access
+              p.panel-description This action calls GET /protected. Passport restores the authenticated user from the server-side session.
+              .demo-button-row
+                button#check-access.demo-secondary-button(type="button") Check /protected
+                button#demo-logout.demo-outline-button(type="button" disabled) Sign out
+              p#access-feedback.demo-feedback(role="status" aria-live="polite")
+              pre#auth-response.demo-response(role="region" aria-label="API response") Ready to verify your identity.
+          aside.demo-side-column(aria-label="Live demo information")
+            section.status-card(aria-labelledby="status-title")
+              .status-topline
+                span.status-live-dot(aria-hidden="true")
+                span LIVE AUTH STATE
+              h2#status-title Session overview
+              p#auth-state-label.auth-state-label Checking session…
+              p#auth-state-detail.status-description The browser sends the session cookie automatically. JavaScript cannot read its HttpOnly value.
+              .status-rule
+              dl.status-meta
+                div
+                  dt Authentication
+                  dd Passport Local
+                div
+                  dt Session cookie
+                  dd HttpOnly · SameSite=Lax
+                div
+                  dt Account storage
+                  dd In memory
+            section.info-card(aria-labelledby="database-title")
+              p.panel-eyebrow CONTAINER DATABASE · HW-09
+              h2#database-title MongoDB
+              p Stream documents with MongoDB cursors, explore sorted and paginated results, calculate collection statistics, and manage documents using seven write operations.
+              dl.status-meta
+                div
+                  dt Database
+                  dd express_studio_hw09
+                div
+                  dt Collection
+                  dd articles
+                div
+                  dt Access
+                  dd Public read / authenticated writes
+              a.quick-link(href="/articles/database")
+                span
+                  strong Open database workspace
+                  small Cursors, pagination, analytics and CRUD
+                span.quick-link-arrow(aria-hidden="true") ↗
+            section.info-card(aria-labelledby="pages-title")
+              p.panel-eyebrow EXISTING HOMEWORK
+              h2#pages-title Explore the pages
+              p Both server-side template engines use the same saved appearance.
+              a.quick-link(href="/users")
+                span
+                  strong User directory
+                  small Server-rendered PUG
+                span.quick-link-arrow(aria-hidden="true") ↗
+              a.quick-link(href="/articles")
+                span
+                  strong Article library
+                  small Server-rendered EJS
+                span.quick-link-arrow(aria-hidden="true") ↗
+              a.quick-link(href="/demo/icon")
+                span
+                  strong Site icon
+                  small Static favicon.ico
+                span.quick-link-arrow(aria-hidden="true") ↗
+            section.info-card(aria-labelledby="session-title")
+              p.panel-eyebrow EXPRESS SESSION
+              h2#session-title Visit counter
+              p The counter is stored in the same server-side session. Resetting it keeps Passport authentication intact.
+              .demo-button-row.session-actions
+                button#session-check.demo-secondary-button(type="button") Increment visits
+                button#session-reset.demo-outline-button(type="button") Reset counter
+              p#session-feedback.demo-feedback(role="status" aria-live="polite") No visits recorded yet.
+            p.demo-disclaimer Local educational demo. Accounts and session data reset when the server restarts. MemoryStore is not intended for production.
+      footer.site-footer
+        .container.footer-inner
+          span Copyright © 2026 Andrii Dolzhenko.

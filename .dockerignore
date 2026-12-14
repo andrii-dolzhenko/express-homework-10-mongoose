@@ -1,0 +1,19 @@
+.git
+.gitignore
+.github
+.idea
+.vscode
+node_modules
+coverage
+dist
+build
+.pages-dist
+.env
+.env.*
+*.log
+.DS_Store
+docs
+src/__test__
+
+# macOS metadata
+._*
