@@ -1,10 +1,13 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import {
   describe, expect, test,
   beforeEach, afterEach, vi
 } from 'vitest'
 import request from 'supertest'
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 import { app } from '../app.mjs'
+
+const { ObjectId } = Types
 
 const ROUTE = '/articles/database/search'
 const ID = '507f1f77bcf86cd799439011'
@@ -25,21 +28,19 @@ const FULL_PROJECTION = {
   author: 1
 }
 
-let collection
 let find
-let limit
-let toArray
+let query
+let exec
 
 describe('HW07 MongoDB search and projection', () => {
   beforeEach(() => {
-    toArray = vi.fn().mockResolvedValue([ARTICLE])
-    limit = vi.fn().mockReturnValue({ toArray })
-    find = vi.fn().mockReturnValue({ limit })
-    collection = vi.fn().mockReturnValue({ find })
+    exec = vi.fn().mockResolvedValue([ARTICLE])
+    query = mockQuery({ exec })
+    find = vi.fn().mockReturnValue(query)
 
     app.locals.database = {
       databaseName: 'express_studio_hw07',
-      collection
+      Article: { find }
     }
   })
 
@@ -59,14 +60,13 @@ describe('HW07 MongoDB search and projection', () => {
       documents: [{ ...ARTICLE, _id: ID }]
     })
 
-    expect(collection).toHaveBeenCalledExactlyOnceWith('articles')
-    expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      projection: FULL_PROJECTION
-    })
+    expect(find).toHaveBeenCalledExactlyOnceWith({}, FULL_PROJECTION)
 
-    expect(limit).toHaveBeenCalledExactlyOnceWith(100)
-    expect(toArray).toHaveBeenCalledTimes(1)
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(100)
+    expect(query.sort).toHaveBeenCalledExactlyOnceWith({ _id: 1 })
+    expect(query.maxTimeMS).toHaveBeenCalledExactlyOnceWith(10000)
+    expect(query.lean).toHaveBeenCalledTimes(1)
+    expect(exec).toHaveBeenCalledTimes(1)
   })
 
   test.each([
@@ -82,7 +82,7 @@ describe('HW07 MongoDB search and projection', () => {
 
     expect(find).toHaveBeenCalledExactlyOnceWith(
       { [field]: value },
-      { sort: { _id: 1 }, projection: FULL_PROJECTION }
+      FULL_PROJECTION
     )
   })
 
@@ -99,14 +99,11 @@ describe('HW07 MongoDB search and projection', () => {
     expect(find).toHaveBeenCalledExactlyOnceWith({
       category: 'Database',
       author: 'Express Studio'
-    }, {
-      sort: { _id: 1 },
-      projection: FULL_PROJECTION
-    })
+    }, FULL_PROJECTION)
   })
 
   test('returns an empty result when no documents match', async () => {
-    toArray.mockResolvedValueOnce([])
+    exec.mockResolvedValueOnce([])
 
     const response = await request(app)
       .get(ROUTE)
@@ -127,12 +124,9 @@ describe('HW07 MongoDB search and projection', () => {
     expect(response.status).toBe(200)
 
     expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      projection: {
-        _id: 1,
-        title: 1,
-        author: 1
-      }
+      _id: 1,
+      title: 1,
+      author: 1
     })
 
     expect(response.body.documents).toEqual([{
@@ -150,11 +144,8 @@ describe('HW07 MongoDB search and projection', () => {
     expect(response.status).toBe(200)
 
     expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      projection: {
-        title: 1,
-        _id: 0
-      }
+      title: 1,
+      _id: 0
     })
 
     expect(response.body.documents).toEqual([{
@@ -169,10 +160,7 @@ describe('HW07 MongoDB search and projection', () => {
 
     expect(response.status).toBe(200)
 
-    expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      projection: { _id: 1 }
-    })
+    expect(find).toHaveBeenCalledExactlyOnceWith({}, { _id: 1 })
 
     expect(response.body.documents).toEqual([{ _id: ID }])
   })
@@ -185,13 +173,10 @@ describe('HW07 MongoDB search and projection', () => {
     expect(response.status).toBe(200)
 
     expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      projection: {
-        _id: 1,
-        title: 1,
-        category: 1,
-        author: 1
-      }
+      _id: 1,
+      title: 1,
+      category: 1,
+      author: 1
     })
 
     expect(response.body.documents[0])
@@ -206,12 +191,9 @@ describe('HW07 MongoDB search and projection', () => {
     expect(response.status).toBe(200)
 
     expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      projection: {
-        title: 1,
-        category: 1,
-        _id: 0
-      }
+      title: 1,
+      category: 1,
+      _id: 0
     })
 
     expect(response.body.documents).toEqual([{
@@ -233,13 +215,10 @@ describe('HW07 MongoDB search and projection', () => {
     expect(find).toHaveBeenCalledExactlyOnceWith({
       category: 'Database'
     }, {
-      sort: { _id: 1 },
-      projection: {
         _id: 1,
         title: 1,
         category: 1
-      }
-    })
+      })
   })
 
   test.each([
@@ -263,7 +242,7 @@ describe('HW07 MongoDB search and projection', () => {
       .query({ fields })
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(find).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -284,7 +263,7 @@ describe('HW07 MongoDB search and projection', () => {
       .query(query)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(find).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -296,7 +275,7 @@ describe('HW07 MongoDB search and projection', () => {
       .get(ROUTE + '?' + query)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(find).not.toHaveBeenCalled()
   })
 
   test('does not interpret JSON-looking filter values as operators', async () => {
@@ -310,10 +289,7 @@ describe('HW07 MongoDB search and projection', () => {
 
     expect(find).toHaveBeenCalledExactlyOnceWith({
       category: value
-    }, {
-      sort: { _id: 1 },
-      projection: FULL_PROJECTION
-    })
+    }, FULL_PROJECTION)
   })
 
   test.each([
@@ -321,7 +297,7 @@ describe('HW07 MongoDB search and projection', () => {
     '-description',
     'title,author'
   ])('does not expose sensitive fields with projection %s', async fields => {
-    toArray.mockResolvedValueOnce([{
+    exec.mockResolvedValueOnce([{
       ...ARTICLE,
       passwordHash: 'PRIVATE_HASH_MARKER',
       internalToken: 'PRIVATE_TOKEN_MARKER',
@@ -343,7 +319,7 @@ describe('HW07 MongoDB search and projection', () => {
   })
 
   test('does not invent missing document fields', async () => {
-    toArray.mockResolvedValueOnce([{
+    exec.mockResolvedValueOnce([{
       _id: new ObjectId(ID),
       title: 'Minimal article'
     }])
@@ -380,8 +356,8 @@ describe('HW07 MongoDB search and projection', () => {
     expect(response.text).not.toContain('PRIVATE_QUERY_ERROR')
   })
 
-  test('handles cursor failures without exposing internal errors', async () => {
-    toArray.mockRejectedValueOnce(
+  test('handles query failures without exposing internal errors', async () => {
+    exec.mockRejectedValueOnce(
       new Error('PRIVATE_CURSOR_ERROR')
     )
 

@@ -1,3 +1,4 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import {
   describe, expect, test,
   beforeEach, afterEach, vi
@@ -10,12 +11,8 @@ const ROUTE = '/articles/database'
 describe('HW07 database workspace', () => {
   beforeEach(() => {
     app.locals.database = {
-      databaseName: 'express_studio_hw09',
-      collection: vi.fn().mockReturnValue({
-        find: vi.fn().mockReturnValue({
-          toArray: vi.fn().mockResolvedValue([])
-        })
-      })
+      databaseName: 'express_studio_hw10',
+      Article: { find: vi.fn().mockReturnValue(mockQuery()) }
     }
   })
 
@@ -105,10 +102,10 @@ describe('HW07 database workspace', () => {
     )
   })
 
-  test('updates the demo description to HW09', async () => {
+  test('updates the demo description to HW10', async () => {
     const response = await request(app).get('/demo')
 
-    expect(response.text).toContain('CONTAINER DATABASE · HW-09')
+    expect(response.text).toContain('MONGOOSE ODM · HW-10')
     expect(response.text).toContain('Open database workspace')
     expect(response.text).not.toContain('CLOUD DATABASE · HW-07')
   })

@@ -4,8 +4,8 @@ html(lang="en" data-theme=theme)
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
     meta(name="theme-color" content="#11243d")
-    meta(name="description" content="Interactive Express Homework 09 demo: Docker Compose, MongoDB cursors, pagination, aggregation, CRUD and Passport authentication")
-    title Interactive Demo | Express Homework 09
+    meta(name="description" content="Interactive Express Homework 10 demo: Mongoose schemas, validation, indexes, Docker Compose, MongoDB cursors, pagination, aggregation, CRUD and Passport authentication")
+    title Interactive Demo | Express Homework 10
     link(rel="icon" href="/favicon.ico" sizes="any")
     link(rel="stylesheet" href="/assets/css/styles.css")
     link(rel="stylesheet" href="/assets/css/demo.css")
@@ -15,10 +15,10 @@ html(lang="en" data-theme=theme)
       header.site-header
         .container.header-inner
           a.brand(href="/demo" aria-label="Express Studio demo home")
-            span.brand-mark(aria-hidden="true") E9
+            span.brand-mark(aria-hidden="true") E10
             span.brand-copy
               strong Express Studio
-              small EXPRESS / HOMEWORK 09 / MONGODB
+              small EXPRESS / HOMEWORK 10 / MONGOOSE
           nav.site-nav(aria-label="Main navigation")
             a.nav-link(href="/demo" aria-current="page") Demo
             a.nav-link(href="/users") Users
@@ -32,8 +32,8 @@ html(lang="en" data-theme=theme)
         section.demo-intro(aria-labelledby="demo-title")
           .demo-intro-copy
             p.eyebrow LOCAL · LIVE EXPRESS SERVER
-            h1#demo-title Containerized data, made visible.
-            p.lead Run Express and MongoDB with Docker Compose. Explore cursor streaming, sorted pagination and aggregation analytics. Manage documents securely through Passport authentication and server-side sessions.
+            h1#demo-title Model-driven data, made visible.
+            p.lead Use Mongoose models, schema validation and indexes with MongoDB and Express. Run locally with Docker Compose or connect to Atlas. Explore cursor streaming, sorted pagination and aggregation analytics. Manage documents securely through Passport authentication and server-side sessions.
             .demo-tags(role="group" aria-label="Implemented features")
               span.feature-chip
                 span.feature-dot(aria-hidden="true")
@@ -41,6 +41,15 @@ html(lang="en" data-theme=theme)
               span.feature-chip
                 span.feature-dot(aria-hidden="true")
                 |  MongoDB
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Mongoose ODM
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Schema Validation
+              span.feature-chip
+                span.feature-dot(aria-hidden="true")
+                |  Schema Indexes
               span.feature-chip
                 span.feature-dot(aria-hidden="true")
                 |  NDJSON Streaming
@@ -61,7 +70,7 @@ html(lang="en" data-theme=theme)
                 |  HttpOnly cookie
           .intro-decoration(aria-hidden="true")
             span.decoration-ring
-            span.decoration-center E9
+            span.decoration-center E10
         .demo-layout
           .demo-main-column
             section.demo-panel(aria-labelledby="theme-title")
@@ -128,13 +137,13 @@ html(lang="en" data-theme=theme)
                   dt Account storage
                   dd In memory
             section.info-card(aria-labelledby="database-title")
-              p.panel-eyebrow CONTAINER DATABASE · HW-09
-              h2#database-title MongoDB
-              p Stream documents with MongoDB cursors, explore sorted and paginated results, calculate collection statistics, and manage documents using seven write operations.
+              p.panel-eyebrow MONGOOSE ODM · HW-10
+              h2#database-title Mongoose ODM
+              p Use the Article model with schema validation and indexes. Stream documents with Mongoose QueryCursor, explore sorted and paginated results, calculate collection statistics, and manage documents using seven write operations.
               dl.status-meta
                 div
                   dt Database
-                  dd express_studio_hw09
+                  dd express_studio_hw10
                 div
                   dt Collection
                   dd articles

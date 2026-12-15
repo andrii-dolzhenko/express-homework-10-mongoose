@@ -1,3 +1,4 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import {
   describe, expect, test,
   beforeEach, afterEach, vi
@@ -15,12 +16,8 @@ function get(id) {
 
 beforeEach(async () => {
   app.locals.database = {
-    databaseName: 'express_studio_hw09',
-    collection: vi.fn().mockReturnValue({
-      find: vi.fn().mockReturnValue({
-        toArray: vi.fn().mockResolvedValue([])
-      })
-    })
+    databaseName: 'express_studio_hw10',
+    Article: { find: vi.fn().mockReturnValue(mockQuery()) }
   }
 
   const response = await request(app)
@@ -37,20 +34,20 @@ afterEach(() => {
   delete app.locals.database
 })
 
-describe('HW09 workspace branding and structure', () => {
-  test('renders the HW09 page title', () => {
+describe('HW10 workspace branding and structure', () => {
+  test('renders the HW10 page title', () => {
     expect(document.title)
-      .toBe('MongoDB | Express Homework 09')
+      .toBe('Mongoose ODM | Express Homework 10')
   })
 
-  test('renders the E9 brand mark', () => {
+  test('renders the E10 brand mark', () => {
     expect(document.querySelector('.brand-mark').textContent)
-      .toBe('E9')
+      .toBe('E10')
   })
 
-  test('renders the HW09 database name', () => {
+  test('renders the HW10 database name', () => {
     expect(document.querySelector('.database-meta').textContent)
-      .toContain('express_studio_hw09')
+      .toContain('express_studio_hw10')
   })
 
   test('provides a single main landmark and page heading', () => {

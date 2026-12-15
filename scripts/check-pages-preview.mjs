@@ -4,7 +4,7 @@ import { resolve, join, extname } from 'node:path'
 import { JSDOM } from 'jsdom'
 
 const ROOT = resolve('.pages-dist')
-const BASE = (process.env.PAGES_BASE_PATH || '/express-homework-09-docker-mongodb').replace(/\/$/, '')
+const BASE = (process.env.PAGES_BASE_PATH || '/express-homework-10-mongoose').replace(/\/$/, '')
 const ORIGIN = 'https://andrii-dolzhenko.github.io'
 const pages = []
 
@@ -95,6 +95,15 @@ async function main() {
     throw new Error('Expected three sample database documents')
   }
 
+  if (!databasePage.querySelector('.database-meta')?.textContent.includes('express_studio_hw10') ||
+      databasePage.querySelector('.database-meta')?.textContent.includes('express_studio_hw09')) {
+    throw new Error('Expected HW10 sample database name')
+  }
+
+  if (!databasePage.body.textContent.includes('Getting Started with Mongoose')) {
+    throw new Error('Missing Mongoose sample document')
+  }
+
   if (databasePage.body.textContent.includes('Read successful')) {
     throw new Error('Database preview must not claim a successful live query')
   }
@@ -114,7 +123,7 @@ async function main() {
     const element = databasePage.getElementById(id)
 
     if (!element) {
-      throw new Error('Missing HW09 preview element: ' + id)
+      throw new Error('Missing HW10 preview element: ' + id)
     }
 
     return element
@@ -229,7 +238,7 @@ async function main() {
     'db-cancel-stream'
   ]) {
     if (!requireElement(id).disabled) {
-      throw new Error('Enabled server-dependent HW09 control: ' + id)
+      throw new Error('Enabled server-dependent HW10 control: ' + id)
     }
   }
 
@@ -265,7 +274,7 @@ async function main() {
       const dashboard = dom.window.document
 
       if (dashboard.querySelector('.decoration-center')
-          ?.textContent.trim() !== 'E9') {
+          ?.textContent.trim() !== 'E10') {
         throw new Error('Incorrect hero branding: ' + page)
       }
 
@@ -274,12 +283,15 @@ async function main() {
 
       for (const feature of [
         'Docker Compose',
+        'Mongoose ODM',
+        'Schema Validation',
+        'Schema Indexes',
         'NDJSON Streaming',
         'Sort / Limit / Skip',
         'Aggregation Pipeline'
       ]) {
         if (!features.includes(feature)) {
-          throw new Error('Missing HW09 feature: ' + feature)
+          throw new Error('Missing HW10 feature: ' + feature)
         }
       }
     } finally {
@@ -365,7 +377,7 @@ async function main() {
   console.log('Verified fixture-derived analytics and category statistics.')
   console.log('Verified disabled cursor, pagination and aggregation controls.')
   console.log('Verified zero streaming counters and static HTTP inspector.')
-  console.log('Verified E9 hero branding and HW09 feature descriptions.')
+  console.log('Verified E10 hero branding and HW10 feature descriptions.')
   console.log('Verified light/dark switching without API calls or cookies.')
 
   const originalIcon = await readFile(resolve('src/public/favicon.ico'))

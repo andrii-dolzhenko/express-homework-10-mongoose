@@ -1,3 +1,4 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { readFileSync } from 'node:fs'
 import {
   describe, expect, test,
@@ -19,7 +20,7 @@ const ARTICLE = {
   title: 'Client test article',
   description: 'Testing the workspace client.',
   category: 'Temporary',
-  author: 'HW09 Workspace'
+  author: 'HW10 Workspace'
 }
 
 const source = readFileSync(
@@ -93,11 +94,7 @@ async function mount(authenticated = true) {
 beforeAll(async () => {
   app.locals.database = {
     databaseName: 'express_studio_hw08',
-    collection: () => ({
-      find: () => ({
-        toArray: async () => []
-      })
-    })
+    Article: { find: vi.fn().mockReturnValue(mockQuery()) }
   }
 
   try {
@@ -178,13 +175,13 @@ describe('HW07 database client behaviour', () => {
     ['insertMany', 'POST', '/many', [ARTICLE], false],
     ['updateOne', 'PATCH', '/' + ID, { title: 'Updated' }, false],
     ['updateMany', 'PATCH', '/many', {
-      filter: { author: 'HW09 Workspace' },
+      filter: { author: 'HW10 Workspace' },
       update: { category: 'Updated' }
     }, true],
     ['replaceOne', 'PUT', '/' + ID, ARTICLE, true],
     ['deleteOne', 'DELETE', '/' + ID, undefined, true],
     ['deleteMany', 'DELETE', '/many', {
-      filter: { author: 'HW09 Workspace' }
+      filter: { author: 'HW10 Workspace' }
     }, true]
   ])('sends the correct HTTP request for %s', async (
     operation, method, suffix, body, confirmation

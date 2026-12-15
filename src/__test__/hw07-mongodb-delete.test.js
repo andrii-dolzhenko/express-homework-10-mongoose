@@ -4,9 +4,11 @@ import {
   beforeEach, afterEach, vi
 } from 'vitest'
 import request from 'supertest'
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 import { app } from '../app.mjs'
 import { accounts } from '../data/accounts.mjs'
+
+const { ObjectId } = Types
 
 const ROUTE = '/articles/database'
 const ID = '507f1f77bcf86cd799439011'
@@ -21,7 +23,6 @@ const BULK_DELETE = {
 
 let agent
 let email
-let collection
 let deleteOne
 let deleteMany
 
@@ -51,14 +52,12 @@ describe('HW07 MongoDB delete operations', () => {
       deletedCount: 2
     })
 
-    collection = vi.fn().mockReturnValue({
-      deleteOne,
-      deleteMany
-    })
-
     app.locals.database = {
       databaseName: 'express_studio_hw07',
-      collection
+      Article: {
+        deleteOne,
+        deleteMany
+      }
     }
   })
 
@@ -76,11 +75,9 @@ describe('HW07 MongoDB delete operations', () => {
       deletedCount: 1
     })
 
-    expect(collection).toHaveBeenCalledExactlyOnceWith('articles')
-
     expect(deleteOne).toHaveBeenCalledExactlyOnceWith({
       _id: new ObjectId(ID)
-    })
+    }, { w: 1 })
 
     expect(deleteMany).not.toHaveBeenCalled()
   })
@@ -124,7 +121,7 @@ describe('HW07 MongoDB delete operations', () => {
     })
 
     expect(deleteMany).toHaveBeenCalledExactlyOnceWith(
-      BULK_DELETE.filter
+      BULK_DELETE.filter, { w: 1 }
     )
 
     expect(deleteOne).not.toHaveBeenCalled()
@@ -144,7 +141,7 @@ describe('HW07 MongoDB delete operations', () => {
     expect(deleteMany).toHaveBeenCalledExactlyOnceWith({
       category: 'Temporary',
       author: 'HW07 Test'
-    })
+    }, { w: 1 })
   })
 
   test('returns 200 when bulk deletion matches nothing', async () => {
@@ -166,7 +163,8 @@ describe('HW07 MongoDB delete operations', () => {
       const response = await remove(ROUTE + '/' + id)
 
       expect(response.status).toBe(400)
-      expect(collection).not.toHaveBeenCalled()
+      expect(deleteOne).not.toHaveBeenCalled()
+      expect(deleteMany).not.toHaveBeenCalled()
     }
   )
 
@@ -179,7 +177,8 @@ describe('HW07 MongoDB delete operations', () => {
     const response = await remove().send(body)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -199,14 +198,16 @@ describe('HW07 MongoDB delete operations', () => {
       .send(body)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test('rejects bulk deletion without a request body', async () => {
     const response = await remove(ROUTE + '/many')
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -221,7 +222,8 @@ describe('HW07 MongoDB delete operations', () => {
       .set('x-role', 'admin')
 
     expect(response.status).toBe(401)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test('requires the database request header', async () => {
@@ -230,7 +232,8 @@ describe('HW07 MongoDB delete operations', () => {
       .set('Content-Type', 'application/json')
 
     expect(response.status).toBe(403)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test('rejects cross-site deletion requests', async () => {
@@ -238,7 +241,8 @@ describe('HW07 MongoDB delete operations', () => {
       .set('Sec-Fetch-Site', 'cross-site')
 
     expect(response.status).toBe(403)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test('rejects requests without JSON Content-Type', async () => {
@@ -247,7 +251,8 @@ describe('HW07 MongoDB delete operations', () => {
       .set(HEADER, 'true')
 
     expect(response.status).toBe(415)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test('rejects non-JSON bulk deletion requests', async () => {
@@ -258,7 +263,8 @@ describe('HW07 MongoDB delete operations', () => {
       .send(BULK_DELETE)
 
     expect(response.status).toBe(415)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 
   test('returns 503 for single deletion without a database', async () => {
@@ -334,6 +340,7 @@ describe('HW07 MongoDB delete operations', () => {
     const response = await remove()
 
     expect(response.status).toBe(401)
-    expect(collection).not.toHaveBeenCalled()
+    expect(deleteOne).not.toHaveBeenCalled()
+    expect(deleteMany).not.toHaveBeenCalled()
   })
 })

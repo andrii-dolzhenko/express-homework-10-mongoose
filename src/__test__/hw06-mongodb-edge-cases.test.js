@@ -1,21 +1,24 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { describe, expect, test, afterEach, vi } from 'vitest'
 import request from 'supertest'
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 import { app } from '../app.mjs'
+
+const { ObjectId } = Types
 
 const ROUTE = '/articles/database'
 
 function mockDatabase(records = [], databaseName = 'express_studio_hw07') {
-  const toArray = vi.fn().mockResolvedValue(records)
-  const find = vi.fn().mockReturnValue({ toArray })
-  const collection = vi.fn().mockReturnValue({ find })
+  const exec = vi.fn().mockResolvedValue(records)
+  const query = mockQuery({ exec })
+  const find = vi.fn().mockReturnValue(query)
 
   app.locals.database = {
     databaseName,
-    collection
+    Article: { find }
   }
 
-  return { collection, find, toArray }
+  return { find, exec, query }
 }
 
 describe('HW06 MongoDB edge cases', () => {
@@ -147,29 +150,29 @@ describe('HW06 MongoDB edge cases', () => {
   })
 
   test('requests only fields required by the database page', async () => {
-    const { find } = mockDatabase()
+    const { find, query } = mockDatabase()
 
     const response = await request(app).get(ROUTE)
 
     expect(response.status).toBe(200)
 
     expect(find).toHaveBeenCalledExactlyOnceWith({}, {
-      sort: { _id: 1 },
-      limit: 100,
-      projection: {
-        _id: 1,
-        title: 1,
-        description: 1,
-        category: 1,
-        author: 1
-      }
+      _id: 1,
+      title: 1,
+      description: 1,
+      category: 1,
+      author: 1
     })
+    expect(query.sort).toHaveBeenCalledExactlyOnceWith({ _id: 1 })
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(100)
+    expect(query.maxTimeMS).toHaveBeenCalledExactlyOnceWith(10000)
+    expect(query.lean).toHaveBeenCalledTimes(1)
   })
 
-  test('returns 503 when collection access throws an error', async () => {
-    const { collection } = mockDatabase()
+  test('returns 503 when query construction throws an error', async () => {
+    const { query } = mockDatabase()
 
-    collection.mockImplementationOnce(() => {
+    query.sort.mockImplementationOnce(() => {
       throw new Error('PRIVATE_COLLECTION_ERROR')
     })
 

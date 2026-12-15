@@ -1,9 +1,10 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { describe, it, expect, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import {
   streamDatabaseArticles,
   paginateDatabaseArticles
-} from '../controllers/databaseArticles.mjs'
+} from '../controllers/mongooseArticleReads.mjs'
 
 function createContext(iterator) {
   const cursor = {
@@ -11,13 +12,16 @@ function createContext(iterator) {
     [Symbol.asyncIterator]: iterator
   }
 
+  const query = mockQuery({ cursor, exec: vi.fn(async () => {
+    const records = []
+    for await (const record of iterator()) records.push(record)
+    return records
+  }) })
   const req = {
     app: {
       locals: {
         database: {
-          collection: vi.fn().mockReturnValue({
-            find: vi.fn().mockReturnValue(cursor)
-          })
+          Article: { find: vi.fn().mockReturnValue(query) }
         }
       }
     },
@@ -59,7 +63,7 @@ function createContext(iterator) {
     res.emit('close')
   })
 
-  return { req, res, cursor }
+  return { req, res, cursor, query }
 }
 
 describe('HW08 cursor lifecycle and backpressure', () => {
@@ -255,7 +259,7 @@ describe('HW08 cursor lifecycle and backpressure', () => {
   })
 
   it('stops pagination when the response is destroyed', async () => {
-    const { req, res, cursor } = createContext(
+    const { req, res, query } = createContext(
       async function* () {
         res.destroyed = true
         yield { title: 'First' }
@@ -265,11 +269,12 @@ describe('HW08 cursor lifecycle and backpressure', () => {
     await paginateDatabaseArticles(req, res)
 
     expect(res.json).not.toHaveBeenCalled()
-    expect(cursor.close).toHaveBeenCalledTimes(1)
+    expect(query.exec).toHaveBeenCalledTimes(1)
+    expect(query.cursor).not.toHaveBeenCalled()
   })
 
   it('does not send pagination errors to a disconnected client', async () => {
-    const { req, res, cursor } = createContext(
+    const { req, res, query } = createContext(
       async function* () {
         res.destroyed = true
         throw new Error('Private database failure')
@@ -279,6 +284,7 @@ describe('HW08 cursor lifecycle and backpressure', () => {
     await paginateDatabaseArticles(req, res)
 
     expect(res.json).not.toHaveBeenCalled()
-    expect(cursor.close).toHaveBeenCalledTimes(1)
+    expect(query.exec).toHaveBeenCalledTimes(1)
+    expect(query.cursor).not.toHaveBeenCalled()
   })
 })

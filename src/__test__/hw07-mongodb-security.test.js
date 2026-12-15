@@ -1,12 +1,15 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { randomUUID } from 'node:crypto'
 import {
   describe, expect, test,
   beforeEach, afterEach, vi
 } from 'vitest'
 import request from 'supertest'
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 import { app } from '../app.mjs'
 import { accounts } from '../data/accounts.mjs'
+
+const { ObjectId } = Types
 
 const ROUTE = '/articles/database'
 const HEADER = 'X-Database-Request'
@@ -21,10 +24,9 @@ const ARTICLE = {
 
 let agent
 let email
-let collection
 let insertOne
 let insertMany
-let toArray
+let exec
 
 describe('HW07 MongoDB security hardening', () => {
   beforeEach(async () => {
@@ -37,8 +39,7 @@ describe('HW07 MongoDB security hardening', () => {
     expect(registration.status).toBe(201)
 
     insertOne = vi.fn().mockResolvedValue({
-      acknowledged: true,
-      insertedId: new ObjectId(ID)
+      _id: new ObjectId(ID)
     })
 
     insertMany = vi.fn().mockImplementation(async documents => ({
@@ -49,21 +50,17 @@ describe('HW07 MongoDB security hardening', () => {
       )
     }))
 
-    toArray = vi.fn().mockResolvedValue([])
+    exec = vi.fn().mockResolvedValue([])
 
-    const find = vi.fn().mockReturnValue({
-      limit: vi.fn().mockReturnValue({ toArray })
-    })
-
-    collection = vi.fn().mockReturnValue({
-      find,
-      insertOne,
-      insertMany
-    })
+    const find = vi.fn().mockReturnValue(mockQuery({ exec }))
 
     app.locals.database = {
       databaseName: 'express_studio_hw07',
-      collection
+      Article: {
+        find,
+        insertOne,
+        insertMany
+      }
     }
   })
 
@@ -73,7 +70,7 @@ describe('HW07 MongoDB security hardening', () => {
   })
 
   test('omits nested objects from projected text fields', async () => {
-    toArray.mockResolvedValueOnce([{
+    exec.mockResolvedValueOnce([{
       ...ARTICLE,
       _id: new ObjectId(ID),
       author: { secret: 'PRIVATE_NESTED_MARKER' }
@@ -87,7 +84,7 @@ describe('HW07 MongoDB security hardening', () => {
   })
 
   test('omits invalid text field types', async () => {
-    toArray.mockResolvedValueOnce([{
+    exec.mockResolvedValueOnce([{
       _id: new ObjectId(ID),
       title: 123,
       description: ['PRIVATE_ARRAY_MARKER'],
@@ -102,7 +99,7 @@ describe('HW07 MongoDB security hardening', () => {
   })
 
   test('omits unexpected identifier types', async () => {
-    toArray.mockResolvedValueOnce([{
+    exec.mockResolvedValueOnce([{
       ...ARTICLE,
       _id: { secret: 'PRIVATE_ID_MARKER' }
     }])
@@ -115,7 +112,7 @@ describe('HW07 MongoDB security hardening', () => {
   })
 
   test('preserves valid ObjectId and text fields', async () => {
-    toArray.mockResolvedValueOnce([{
+    exec.mockResolvedValueOnce([{
       ...ARTICLE,
       _id: new ObjectId(ID)
     }])
@@ -160,7 +157,9 @@ describe('HW07 MongoDB security hardening', () => {
       })
 
     expect(response.status).toBe(413)
-    expect(collection).not.toHaveBeenCalled()
+    expect(app.locals.database.Article.find).not.toHaveBeenCalled()
+    expect(insertOne).not.toHaveBeenCalled()
+    expect(insertMany).not.toHaveBeenCalled()
   })
 
   test('preserves the legacy 100 KB JSON limit', async () => {

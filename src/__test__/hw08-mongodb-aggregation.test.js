@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import request from 'supertest'
 import { app } from '../app.mjs'
-import { getDatabaseArticleStats } from '../controllers/databaseArticles.mjs'
+import { getDatabaseArticleStats } from '../controllers/mongooseArticleReads.mjs'
 
 const BASE = '/articles/database/stats'
 
@@ -23,23 +23,16 @@ const SAMPLE_RESULT = {
   ]
 }
 
-let cursor
+let operation
 let aggregate
-let collection
 
 function installDatabase(result = SAMPLE_RESULT) {
-  cursor = {
-    next: vi.fn().mockResolvedValue(result),
-    close: vi.fn().mockResolvedValue(undefined),
-    toArray: vi.fn(() => {
-      throw new Error('toArray must not be used')
-    })
+  operation = {
+    exec: vi.fn().mockResolvedValue(result === null ? [] : [result]),
+    option: vi.fn().mockReturnThis()
   }
-
-  aggregate = vi.fn().mockReturnValue(cursor)
-  collection = vi.fn().mockReturnValue({ aggregate })
-
-  app.locals.database = { collection }
+  aggregate = vi.fn().mockReturnValue(operation)
+  app.locals.database = { Article: { aggregate } }
 }
 
 function getPipeline() {
@@ -76,11 +69,8 @@ describe('HW08 MongoDB aggregation API', () => {
       ]
     })
 
-    expect(collection).toHaveBeenCalledWith('articles')
     expect(aggregate).toHaveBeenCalledTimes(1)
-    expect(cursor.next).toHaveBeenCalledTimes(1)
-    expect(cursor.toArray).not.toHaveBeenCalled()
-    expect(cursor.close).toHaveBeenCalledTimes(1)
+    expect(operation.exec).toHaveBeenCalledTimes(1)
   })
 
   it('returns zero statistics for empty aggregation facets', async () => {
@@ -98,7 +88,7 @@ describe('HW08 MongoDB aggregation API', () => {
     expect(response.body).toEqual(EMPTY_STATS)
   })
 
-  it('handles a cursor without an aggregation result', async () => {
+  it('handles an empty aggregation result', async () => {
     installDatabase(null)
 
     const response = await request(app)
@@ -106,7 +96,7 @@ describe('HW08 MongoDB aggregation API', () => {
       .expect(200)
 
     expect(response.body).toEqual(EMPTY_STATS)
-    expect(cursor.close).toHaveBeenCalledTimes(1)
+    expect(operation.exec).toHaveBeenCalledTimes(1)
   })
 
   it('handles a single article result', async () => {
@@ -344,12 +334,12 @@ describe('HW08 aggregation pipeline structure', () => {
     await request(app).get(BASE).expect(200)
 
     expect(aggregate).toHaveBeenCalledWith(
-      expect.any(Array),
-      {
-        maxTimeMS: 10000,
-        allowDiskUse: true
-      }
+      expect.any(Array)
     )
+    expect(operation.option).toHaveBeenCalledExactlyOnceWith({
+      maxTimeMS: 10000,
+      allowDiskUse: true
+    })
   })
 
   it('does not use write stages or unbounded accumulator arrays', async () => {
@@ -405,7 +395,6 @@ describe('HW08 aggregation validation and security', () => {
         .get(`${BASE}?${query}`)
         .expect(400)
 
-      expect(collection).not.toHaveBeenCalled()
       expect(aggregate).not.toHaveBeenCalled()
     }
   )
@@ -483,8 +472,8 @@ describe('HW08 aggregation error handling and lifecycle', () => {
     expect(response.text).not.toContain('Private database')
   })
 
-  it('sanitizes iteration errors and closes the cursor', async () => {
-    cursor.next.mockRejectedValue(
+  it('sanitizes aggregation execution errors', async () => {
+    operation.exec.mockRejectedValue(
       new Error('mongodb+srv://private-secret')
     )
 
@@ -497,25 +486,21 @@ describe('HW08 aggregation error handling and lifecycle', () => {
     })
 
     expect(response.text).not.toContain('private-secret')
-    expect(cursor.close).toHaveBeenCalledTimes(1)
+    expect(operation.exec).toHaveBeenCalledTimes(1)
   })
 
-  it('handles cursor cleanup failures without leaking details', async () => {
-    cursor.close.mockRejectedValue(
-      new Error('Private cleanup failure')
-    )
-
-    const response = await request(app)
-      .get(BASE)
-      .expect(200)
-
-    expect(response.body.totalArticles).toBe(6)
-    expect(response.text).not.toContain('Private cleanup failure')
-    expect(cursor.close).toHaveBeenCalledTimes(1)
+  it('sanitizes aggregation option failures without executing the query', async () => {
+    operation.option.mockImplementationOnce(() => {
+      throw new Error('Private option failure')
+    })
+    const response = await request(app).get(BASE).expect(503)
+    expect(response.body.error).toBe('Database unavailable')
+    expect(response.text).not.toContain('Private option failure')
+    expect(operation.exec).not.toHaveBeenCalled()
   })
 
   it.each([false, true])(
-    'closes the cursor after disconnection with failure=%s',
+    'does not respond after disconnection with failure=%s',
     async failure => {
       const req = {
         app,
@@ -528,21 +513,21 @@ describe('HW08 aggregation error handling and lifecycle', () => {
         json: vi.fn()
       }
 
-      cursor.next.mockImplementation(async () => {
+      operation.exec.mockImplementation(async () => {
         res.destroyed = true
 
         if (failure) {
           throw new Error('Database operation interrupted')
         }
 
-        return SAMPLE_RESULT
+        return [SAMPLE_RESULT]
       })
 
       await getDatabaseArticleStats(req, res)
 
       expect(res.status).not.toHaveBeenCalled()
       expect(res.json).not.toHaveBeenCalled()
-      expect(cursor.close).toHaveBeenCalledTimes(1)
+      expect(operation.exec).toHaveBeenCalledTimes(1)
     }
   )
 })

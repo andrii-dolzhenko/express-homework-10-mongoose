@@ -7,7 +7,7 @@ describe('HW05 local interactive demo', () => {
     const response = await request(app).get('/demo')
     expect(response.status).toBe(200)
     expect(response.headers['content-type']).toMatch(/^text\/html/)
-    expect(response.text).toContain('Containerized data, made visible.')
+    expect(response.text).toContain('Model-driven data, made visible.')
     expect(response.text).toContain('data-theme="light"')
   })
 

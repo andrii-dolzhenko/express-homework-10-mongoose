@@ -1,20 +1,10 @@
-# Express Studio · Homework 09 · Docker & MongoDB
+# Express Studio · Homework 10 · Mongoose ODM
 
-Express Studio runs the existing Express application and MongoDB in two Docker Compose services. The project retains the CRUD workspace, cursor streaming, pagination, aggregation, Passport authentication, sessions, Pug/EJS pages and light/dark themes from previous assignments.
+An Express application refactored from the native MongoDB Node.js driver to Mongoose. The assignment introduces a schema-based Article model while preserving the existing REST API, server-rendered database workspace, authentication, cursor streaming, pagination, aggregation and Docker development environment.
 
-The project continues to use the native MongoDB Node.js driver from HW-08. This assignment focuses on Docker integration, so no migration to Mongoose or additional ODM is required.
+## Quick start — Docker
 
-## Quick start
-
-Prerequisites: Docker Engine with Docker Compose with support for `up --wait` (Docker Desktop on macOS/Windows), Git and a free local port 3000. No MongoDB Atlas account, local MongoDB installation, `.env` file or local Node.js dependencies are required for the Docker setup.
-
-For a basic foreground launch from the repository root:
-
-```bash
-docker compose up --build
-```
-
-Press Ctrl+C to stop the services. For a detached launch with explicit readiness checks, use:
+Prerequisites: Git, Docker Engine and Docker Compose with `up --wait` support. Port 3000 must be free. Run all commands from the repository root. Docker does not require a local Node.js installation, Atlas account or `.env` file.
 
 ```bash
 docker compose config --quiet
@@ -23,146 +13,293 @@ docker compose ps
 curl -fsS http://localhost:3000/
 ```
 
-Expected welcome message: `Welcome to Express Studio - Docker and MongoDB`. Both services should be healthy.
+Expected response: `Welcome to Express Studio - Mongoose ODM`.
 
-Open [Dashboard](http://localhost:3000/demo) or [Database Workspace](http://localhost:3000/articles/database). The database is initially empty. Load the optional demonstration dataset:
+Open the [dashboard](http://localhost:3000/demo), [database workspace](http://localhost:3000/articles/database) or [favicon preview](http://localhost:3000/demo/icon). Both containers should be healthy. To populate the initially empty Docker database with 20 demonstration articles:
 
 ```bash
 docker compose exec -T app node scripts/seed-database.mjs
 ```
 
-The seed script inserts 20 sample articles (six authors, five categories). Repeating it does not overwrite existing records or create duplicate IDs. It is restricted to the HW-09 Docker database.
+The seed uses validated Mongoose documents and `Article.bulkWrite()` with insert-only upserts. Repeating it does not overwrite existing documents or duplicate IDs. It deliberately accepts only `mongodb://mongo:27017` and `express_studio_hw10`; it is not an Atlas seed script.
+
+Stop services with `docker compose stop` or remove containers with `docker compose down`. Both preserve the named database volume. **Do not use `docker compose down -v` unless you intend to delete the database contents.**
+
+## Installation and MongoDB Atlas setup
+
+For a host-based installation, use Node.js 24 (tested with 24.21.0) and Yarn Classic 1.22.22. Mongoose 9.13.4 is already declared in `package.json`; installing the native driver separately is unnecessary.
+
+```bash
+yarn install --frozen-lockfile --non-interactive
+cp -n .env.example .env
+```
+
+Stop the Docker application first if it is occupying port 3000 (`docker compose stop app`). For Atlas:
+
+1. Sign in to [MongoDB Atlas](https://cloud.mongodb.com/) and select an existing cluster or create a free cluster.
+2. In Database Access, create a dedicated password-authenticated database user with `readWrite` privileges on `express_studio_hw10` only. Restrict cluster access as appropriate. The application needs permission to create the collection and its indexes.
+3. In Network Access, allow your current public IP address. Avoid unrestricted IP access.
+4. Select **Connect → Drivers → Node.js** and copy the SRV connection string. Replace the username and password placeholders with your database credentials; percent-encode special characters in the credentials.
+5. Edit the local `.env` file (never commit it). Use the actual Atlas hostname in place of the example hostname below.
+
+```dotenv
+HOST=127.0.0.1
+MONGODB_URI=mongodb+srv://YOUR_USER:YOUR_ENCODED_PASSWORD@YOUR_CLUSTER.mongodb.net/?retryWrites=true&w=majority
+MONGODB_DB_NAME=express_studio_hw10
+# SESSION_SECRET=replace-with-a-random-secret
+```
+
+```bash
+yarn start
+# Alternatively, use yarn dev for watch mode.
+```
+
+The server connects before accepting HTTP requests. Look for `[DATABASE] Mongoose connected`, then open <http://localhost:3000/articles/database>. For a local MongoDB installation instead of Atlas, retain the URI from `.env.example` and ensure MongoDB is running on port 27017.
+
+A new Atlas database initially displays an empty state. To add a document, register or log in on `/demo`, open the Database Workspace, choose POST (single article), load an example and execute it. Refresh the document cards to see the persisted article. The same routes work with either database configuration; Docker Compose uses its own local database settings and does not forward Atlas credentials.
+
+If startup fails, check the database user permissions, IP access list, URI, DNS/network connectivity and port 3000. The server logs a generic startup error rather than exposing the URI or raw driver errors. Stop the host server with Ctrl+C before restarting the Docker app.
 
 ## Homework requirements
 
 | Requirement | Implementation |
 |---|---|
-| Express application | `src/app.mjs`, `src/server.mjs` |
-| Dockerfile | `node:lts`, `/app`, dependency installation from `yarn.lock`, source copy, port 3000, exec-form CMD |
-| Compose services | `app` and official `mongo:8.0` |
-| Database connection | `MONGODB_URI=mongodb://mongo:27017`, `MONGODB_DB_NAME=express_studio_hw09` |
-| Startup order | `depends_on` with MongoDB healthcheck |
-| Source synchronization | Read-only bind mount `./src:/app/src` |
-| Automatic updates | Node.js `--watch` in Compose |
-| Persistent database | Named volume `mongodb_data` mounted at `/data/db` |
-| Browser verification | HTTP welcome and interactive dashboard on port 3000 |
+| Add Mongoose | `mongoose: 9.13.4` in `package.json` and locked dependencies |
+| Connect through Mongoose | `src/config/mongooseDatabase.mjs` |
+| Model for each database collection | `src/models/Article.mjs` for the sole persistent collection, `articles` |
+| Document schema, validation and indexes | Schema reference and indexes below |
+| Replace direct driver access | `src/controllers/mongooseArticleReads.mjs`, `mongooseArticleWrites.mjs`, `scripts/seed-database.mjs` |
+| Preserve existing functionality | Vitest regression and live integration checks |
+| Display database documents | `GET /articles/database` and `src/views/articles/database.ejs` |
 
-## Architecture
+## Database connection and architecture
 
 ```mermaid
 flowchart LR
-  Browser[Browser localhost:3000] --> App[Express app:3000]
-  Source[Local src] -->|Bind mount| App
-  App -->|mongodb://mongo:27017| Mongo[MongoDB]
-  Mongo --> Volume[(mongodb_data)]
+  Browser[Browser] --> Routes[Express routes and middleware]
+  Routes --> Controllers[Article controllers]
+  Controllers --> Model[Mongoose Article model]
+  Model --> Mongo[(MongoDB local or Atlas)]
+  Controllers --> View[EJS workspace or JSON / NDJSON]
 ```
 
-The application listens on `0.0.0.0` inside the container, while Compose publishes port 3000 on host loopback only. MongoDB has no published host port. Dependencies are installed inside the Linux image, not mounted from the host. The image runs as the non-root `node` user; Compose uses an init process for signal handling. The standalone image CMD starts the server without watch mode; Compose overrides it for development.
+`src/server.mjs` calls `startServer()` with `connectMongooseDatabase()`. The connection module creates an isolated Mongoose connection, calls `openUri()` with the configured database name, binds the Article model and awaits `Article.init()` before HTTP startup. Collection creation and schema index creation are enabled; command buffering is disabled and server selection is bounded by a 10-second timeout. The model and database name are exposed via `app.locals.database`. Shutdown closes the HTTP server and destroys the Mongoose connection, including cleanup on startup failure.
 
-The tested local environment was ARM64, Docker Engine 29.10.1, Compose 5.8.1, Node.js 26.15.0 in `node:lts`, Yarn 1.22.22 and MongoDB 8.0. The LTS tag can resolve to newer versions over time. GitHub Actions also runs the inherited Node.js 24 regression suite.
+The direct `mongodb` dependency and legacy driver controllers have been removed. MongoDB Driver remains an internal transitive dependency of Mongoose. All application database operations and seeding use the model. There is one persistent MongoDB collection; legacy demo users/articles and Passport sessions are in memory, not additional MongoDB collections.
 
-## Development and persistence
+## Article model — schema reference
 
-With Compose running, open `src/controllers/root.mjs` and temporarily change the welcome text. Save and refresh [localhost:3000](http://localhost:3000/). The Node.js process reloads automatically; `docker compose ps -q app` should show the same container ID. Restore the original text afterwards. Changes outside `src`, including dependencies and Dockerfile, require rebuilding with `docker compose up --build -d --wait`.
+Model: `Article`; collection: `articles`. Source: `src/models/Article.mjs`. Shared text field limits: `src/constants/articleFields.mjs`.
 
-To verify persistence after seeding:
+| Field | Mongoose type | Required | Validation |
+|---|---|---|---|
+| `_id` | ObjectId | Automatically generated unless supplied | Unique primary identifier; HTTP ID parameters require 24 hexadecimal characters |
+| `title` | String | Yes | Trimmed, non-empty, max 120 characters |
+| `description` | String | Yes | Trimmed, non-empty, max 2,000 characters |
+| `category` | String | Yes | Trimmed, non-empty, max 60 characters |
+| `author` | String | Yes | Trimmed, non-empty, max 100 characters |
+
+Custom setters reject non-string values instead of silently casting them. Required and maximum-length validators reject invalid text after trimming. `strict: 'throw'` rejects unknown schema fields; `versionKey: false` prevents storing `__v`. Inserts use model validation; update and replacement controllers explicitly enable `runValidators: true` and disable upserts. Bulk seed documents are validated individually before `bulkWrite()`, since update operations in that API do not run document validators. These are application-level ODM constraints, not MongoDB collection-level JSON Schema rules. HTTP middleware additionally restricts input fields, filters, IDs and query parameters.
+
+Example document as returned by the API:
+
+```json
+{
+  "_id": "090000000000000000000001",
+  "title": "Docker Fundamentals",
+  "description": "Understanding images and containers.",
+  "category": "Docker",
+  "author": "Alex Morgan"
+}
+```
+
+### Database indexes
+
+| Index | Keys | Purpose |
+|---|---|---|
+| `_id_` | `{ _id: 1 }` | Unique document identity and default ordering (MongoDB default) |
+| `title_1__id_1` | `{ title: 1, _id: 1 }` | Title filtering and stable title ordering |
+| `category_1__id_1` | `{ category: 1, _id: 1 }` | Category filtering and stable category ordering |
+| `author_1__id_1` | `{ author: 1, _id: 1 }` | Author filtering and stable author ordering |
+
+The three compound indexes are declared on the schema. The ObjectId tie-breaker provides deterministic ordering for equal text values. Index presence was verified in Docker and Atlas. Execution plans for representative queries were additionally verified in Docker.
+
+Inspect indexes in Docker:
 
 ```bash
-curl -fsS 'http://localhost:3000/articles/database/paginated?sort=_id&order=asc&limit=100&skip=0' > /tmp/hw09-before.json
-docker compose down
-docker compose up -d --wait --wait-timeout 180
-curl -fsS 'http://localhost:3000/articles/database/paginated?sort=_id&order=asc&limit=100&skip=0' > /tmp/hw09-after.json
-diff /tmp/hw09-before.json /tmp/hw09-after.json
+docker compose exec -T mongo mongosh --quiet --eval 'db.getSiblingDB("express_studio_hw10").articles.getIndexes()'
 ```
 
-An empty diff confirms unchanged document contents for the sample collection. `docker compose down` preserves the named volume. **`docker compose down -v` deletes the database volume and its contents**; use only when deliberately resetting a disposable environment.
+### Index execution plans
 
-For shutdown verification, run `docker compose stop app`, inspect `docker compose logs --tail=20 app` for `[SERVER] Shutdown complete`, then use `docker compose up -d --wait` to resume.
+Verified on December 15, 2026, using MongoDB 8.0.40 in Docker and the
+existing 20-document dataset. Queries were executed through the Mongoose
+Article model using `explain('executionStats')`.
 
-## API and interactive workspace
+Each query was tested with a forced natural scan, automatic query
+planning and an explicit index hint.
 
-All database paths below are relative to `/articles/database`.
+| Filter | Returned | Natural scan: docs examined | Automatic: docs examined | Index hint: docs examined | Reduction |
+|---|---:|---:|---:|---:|---:|
+| title = Docker Fundamentals | 1 | 20 | 1 | 1 | 95% |
+| category = Docker | 6 | 20 | 6 | 6 | 70% |
+| author = Alex Morgan | 4 | 20 | 4 | 4 | 80% |
+| Total | 11 | 60 | 11 | 11 | 81.67% |
 
-| Method and path | Operation |
+All natural scans used `SORT` and `COLLSCAN`. Automatic and hinted
+queries used `FETCH` and `IXSCAN` without a separate sorting stage.
+
+The optimizer selected an index for all three representative queries.
+For both automatic and hinted plans, `totalDocsExamined`,
+`totalKeysExamined` and `nReturned` were equal.
+
+Execution times ranged from 0 to 1 ms. This small dataset does not
+support a reliable latency improvement claim or a general performance
+benchmark. The results demonstrate index applicability and reduced
+document scanning for the tested queries.
+
+All nine query plans completed successfully. The collection retained
+its 20 documents, and the Mongoose connection was closed.
+
+## Data access refactoring
+
+| Operation | Mongoose API |
 |---|---|
-| GET `/` | Server-rendered document workspace |
-| GET `/search` | Bounded search and projection |
-| GET `/cursor` | Incremental NDJSON stream |
-| GET `/paginated` | Sorted, bounded page |
-| GET `/stats` | Aggregation and category distribution |
-| POST `/` or `/many` | Insert one or multiple articles |
-| PATCH `/:id` or `/many` | Update one or multiple articles |
-| PUT `/:id` | Replace one article |
-| DELETE `/:id` or `/many` | Delete one or multiple articles |
+| Workspace, search and pagination | `find()` with projection, sort, limit, optional skip, `lean().exec()` |
+| Streaming | `find().lean().cursor()` with bounded batches and cursor cleanup |
+| Statistics | `aggregate().exec()` |
+| Insert | `insertOne()`, `insertMany()` |
+| Update | `updateOne()`, `updateMany()` with validators |
+| Replace | `replaceOne()` with validators |
+| Delete | `deleteOne()`, `deleteMany()` |
+| Seed | `bulkWrite()`, `countDocuments()` |
 
-Documents contain `_id`, `title`, `description`, `category`, and `author`. Reads support exact-match title/category/author filters; search, cursor and pagination support field projection. Cursor and pagination support `_id`, `title`, `category`, and `author` sorting with an ObjectId tie-breaker. Cursor limit: 1–10,000; pagination limit: 1–100, skip: 0–10,000. Aggregation returns counts, unique authors/categories, mean articles per category and up to 20 category groups. Writes require a Passport session, JSON content type and `X-Database-Request: true` header; cross-site requests are rejected. Batches contain 1–50 articles; writes use allowlisted fields and exact-match filters rather than client-supplied MongoDB operators. Register or log in through `/demo` to use the write controls. The inherited REST routes `/users`, `/articles`, `/session`, `/theme`, `/auth/*` and `/protected` remain available.
+The controllers retain the existing HTTP response contracts, including string ObjectIds, acknowledged write results and bounded projections. The streaming controller handles backpressure, cancellation and cursor cleanup. Read errors use sanitized responses; a partial bulk-write failure is reported without automatically retrying the request.
 
-Examples after seeding:
+## Database Workspace and API
+
+`GET /articles/database` queries the Article model and renders the first 100 documents (ordered by ObjectId) using EJS. It displays the configured database name, document count, document cards, query controls, aggregation metrics and an HTTP inspector. Missing or invalid legacy text fields are handled safely. The E10 dashboard and workspace retain light/dark themes and responsive navigation.
+
+All routes in this table are relative to `/articles/database`:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | Server-rendered document page |
+| GET | `/search` | Exact-match search, up to 100 results |
+| GET | `/paginated` | Sorted page of documents |
+| GET | `/cursor` | Incremental NDJSON stream |
+| GET | `/stats` | Aggregated counts and category distribution |
+| POST | `/`, `/many` | Insert one or multiple articles |
+| PATCH | `/:id`, `/many` | Update selected fields |
+| PUT | `/:id` | Replace an article |
+| DELETE | `/:id`, `/many` | Delete articles |
+
+Reads are public. Exact-match filters: `title`, `category`, `author`. Projection uses comma-separated `fields`, including exclusion with a minus prefix; `_id` is included by default. Cursor and pagination allow sorting by `_id`, `title`, `category`, or `author`, with `order=asc` or `desc`. Cursor limit: 1–10,000 (default 100); pagination limit: 1–100 (default 20), skip: 0–10,000 (default 0). Statistics include total articles, unique authors/categories, average articles per category and up to 20 category groups.
+
+Examples after Docker seeding:
 
 ```bash
+curl -fsS 'http://localhost:3000/articles/database/search?category=Docker&fields=title,category'
+curl -fsS 'http://localhost:3000/articles/database/paginated?sort=_id&order=asc&limit=3&skip=0'
+curl -fsSN 'http://localhost:3000/articles/database/cursor?category=Docker&fields=title,category&limit=3'
 curl -fsS 'http://localhost:3000/articles/database/stats'
-curl -fsS 'http://localhost:3000/articles/database/paginated?sort=_id&order=asc&limit=5&skip=0'
-curl -fsS -N 'http://localhost:3000/articles/database/cursor?category=Docker&limit=3'
 ```
 
-On an unchanged seed dataset, statistics are 20 articles, 6 authors, 5 categories and an average of 4 articles per category. Pagination returns five documents; the cursor example returns three newline-delimited JSON records.
+An unchanged seed dataset contains 20 articles, six authors, five categories and an average of four articles per category. The pagination and cursor examples each return three documents.
 
-## Testing
+Writes require a Passport session, JSON content type and `X-Database-Request: true`. Cross-site writes are rejected. Batch inserts accept 1–50 articles. Bulk updates require non-empty `filter` and `update` objects; bulk deletes require a non-empty `filter`. Only allowlisted exact-match filters and article fields are accepted; client-supplied MongoDB operators are forbidden. The inherited `/users`, `/articles`, `/session`, `/theme`, `/auth/*` and `/protected` routes remain available.
 
-Run the full Vitest regression suite inside the running app container:
+## Testing and integration results
+
+Run the local regression suite (no live database required):
 
 ```bash
-docker compose exec -T app yarn test --maxWorkers=2
+yarn test --maxWorkers=2
+yarn test:coverage --maxWorkers=2
 ```
 
-The 790 tests in 32 suites passed in the local Docker environment on December 10, 2026 after the authentication logging and final CRUD smoke assertion changes. Final CI results are reported by GitHub Actions rather than assumed from local tests.
-
-### Local quality evidence (December 10, 2026)
-
-| Check | Result |
-|---|---|
-| Vitest regression in Docker | 790/790 tests, 32/32 suites |
-| V8 coverage (files included in the report) | Statements 96.58%; branches 93.15%; functions 100%; lines 97.53% |
-| Yarn audit (production dependencies) | 141 packages; 0 reported vulnerabilities |
-| Yarn audit (all dependencies) | 301 packages; 0 reported vulnerabilities |
-| W3C Nu HTML Checker (static preview) | 10/10 pages; 0 errors and 0 warnings |
-| W3C CSS Validator (manual web interface, static preview) | 3/3 stylesheets; 0 errors |
-
-The CSS API returned HTTP 500; the CSS result above is from manual web-interface validation, not the API. Yarn audit covers package advisories, not the operating-system packages in Docker images.
-
-The following host-side smoke scripts require Bash, curl and Node.js. Run against the local coursework environment only. The Docker smoke script expects an unchanged 20-document seed dataset; the CRUD smoke script creates uniquely labelled temporary articles and removes them on success. If a write fails, the script attempts to remove only its own temporary articles; inspect the printed temporary author if cleanup fails. The lifecycle smoke script temporarily edits and restores the root controller, stops and recreates containers without deleting volumes. Run it only against the unchanged sample dataset and do not edit the controller concurrently.
+Inside a running Docker environment:
 
 ```bash
+docker compose exec -T app yarn test --maxWorkers=1
 bash scripts/smoke-docker.sh
 bash scripts/smoke-crud.sh
 node scripts/smoke-lifecycle.mjs
 ```
 
-The locally verified integration scenarios include two healthy containers, the root welcome response, eight explicit HTTP 200 route checks, seed idempotency, live aggregation/pagination, hot reload with unchanged container ID and restart count, preservation of all 20 documents after container recreation, and graceful shutdown with exit code 0. Historical HW-08 benchmark data is labelled separately in `docs/benchmark/README.md` and is not a Docker performance claim.
+The smoke scripts require Bash, curl and Node.js on the host. Use only the local coursework environment with the unchanged 20-document seed dataset. CRUD smoke checks create uniquely labelled temporary articles and attempt cleanup; inspect the temporary author if cleanup fails. The lifecycle script temporarily edits and restores the root controller and recreates containers without deleting volumes; do not edit that file concurrently.
+
+### Verified development results — December 14, 2026
+
+| Check | Observed result |
+|---|---|
+| Local regression after E10 branding | 865/865 tests, 39/39 suites |
+| Final Docker regression after E10 branding | 865/865 tests, 39/39 suites |
+| New Mongoose regression cases | 75 additional tests compared with HW-09 |
+| Live model validation (Docker) | 15/15 checks, including invalid inserts, updates, replacement and cleanup |
+| Docker smoke | Eight explicit HTTP checks, live search, pagination, aggregation and NDJSON passed |
+| Authenticated CRUD | Seven write operations passed; temporary documents removed |
+| Security smoke | Cross-site request 403, invalid payload/filter 400, post-logout write 401 |
+| Seed idempotency | 20 inserted initially, zero on repeat |
+| Index verification | Four indexes in Docker and four in Atlas |
+| Atlas connection | Model initialization, count query and connection cleanup passed; database initially empty |
+| Docker lifecycle | Hot reload without container recreation, graceful shutdown exit 0, identical 20 documents after restart |
+| Static preview validation | 10/10 generated pages passed the project checker |
+| V8 coverage (files included in the report) | Statements 96.55%; branches 92.96%; functions 100%; lines 97.68% |
+| Mongoose Article model and connection coverage | 100% statements, branches, functions and lines |
+| Yarn audit (production dependencies) | 147 packages; 0 reported vulnerabilities |
+| Yarn audit (all dependencies) | 307 packages; 0 reported vulnerabilities |
+| W3C Nu HTML Checker | 10/10 static pages; 0 errors and 0 warnings |
+| W3C CSS Validator (manual web interface) | 3/3 stylesheets; 0 errors |
+| Final Docker integration | Build, startup, regression, CRUD, hot reload, graceful shutdown and persistence passed |
+
+The initial parallel Docker regression had one frontend streaming test timeout. Three isolated reruns and a full single-worker run passed without changing the timeout or disabling tests. Single-worker mode is recommended for resource-constrained Docker environments. The coverage, dependency advisory audit and standards validation results above were obtained from the HW-10 implementation. CSS validation was performed manually through the W3C web interface. Yarn audit covers package advisories, not operating-system packages in Docker images. GitHub Actions results are verified separately after publication.
+
+Tested environment: host Node.js 24.21.0; Docker Node.js 26.15.0, MongoDB 8.0.40, Mongoose 9.13.4, Yarn 1.22.22, Vitest 5.1.2, ARM64. The Docker `node:lts` and `mongo:8.0` tags can resolve to newer builds.
+
+## Docker development and persistence
+
+Compose starts `mongo` before `app` using a healthcheck. The application runs as the non-root `node` user with an init process. The source is mounted read-only at `/app/src`; Node watch mode reloads the process when source files change. Dependencies and scripts outside the source mount require an image rebuild. Port 3000 is published only on host loopback; MongoDB has no published host port. The named volume `express-studio-hw10_mongodb_data` preserves the database separately from previous homework environments.
+
+To verify persistence after seeding:
+
+```bash
+curl -fsS 'http://localhost:3000/articles/database/paginated?sort=_id&order=asc&limit=100&skip=0' > /tmp/hw10-before.json
+docker compose stop
+docker compose up -d --wait --wait-timeout 180
+curl -fsS 'http://localhost:3000/articles/database/paginated?sort=_id&order=asc&limit=100&skip=0' > /tmp/hw10-after.json
+diff /tmp/hw10-before.json /tmp/hw10-after.json
+```
+
+An empty diff confirms unchanged contents for the sample dataset.
 
 ## Static GitHub Pages preview
 
-The [static preview](https://andrii-dolzhenko.github.io/express-homework-09-docker-mongodb/) is the intended Pages publication URL; it requires a successful deployment. It uses sample documents and disables live API/auth/session controls. It does not run Express or MongoDB on GitHub Pages. Theme switching works locally in the browser.
-
-Generate and validate the preview inside Docker:
+The intended [static preview URL](https://andrii-dolzhenko.github.io/express-homework-10-mongoose/) becomes available after successful Pages deployment. GitHub Pages does not run Express or MongoDB. The preview uses sample documents, disables live database/auth/session controls and supports browser-only theme switching.
 
 ```bash
-docker compose exec -T app node scripts/build-pages-preview.mjs
-docker compose exec -T app node scripts/check-pages-preview.mjs
+node scripts/build-pages-preview.mjs
+node scripts/check-pages-preview.mjs
 ```
 
-The output is `.pages-dist` inside the container. The Pages workflow builds its own static artifact. The CI workflow checks JavaScript syntax, native regression tests, Docker build/startup, container regression, live database reads and writes, hot reload, graceful shutdown, data persistence, and static preview generation. CI removes its disposable volumes after testing.
+Output: `.pages-dist`. GitHub Actions workflows run syntax checks, Vitest, Docker smoke and lifecycle checks, and static preview validation. CI removes only its own disposable test volumes. Pages builds and deploys a separate static artifact.
 
 ## Security and scope
 
-This is an isolated development/coursework environment, not a production deployment. MongoDB has no authentication and is not published to the host. Do not expose the Compose stack to untrusted networks. Accounts and sessions use in-memory storage and do not survive app restarts; only MongoDB documents persist. The workspace is shared among authenticated users. The inherited demo Basic header check on legacy REST routes validates header format only; it is not credential verification. MongoDB write routes use Passport session authentication. Production deployments would require database credentials, persistent account/session storage, TLS and an appropriate authorization model. `.env` and local secrets are excluded from Git and the image build context.
+This is a coursework application, not a production deployment. The local Docker database is unauthenticated and isolated from the host network. Keep `.env` and credentials out of Git, logs and screenshots. Accounts and sessions are in memory; MongoDB article documents alone persist. The database workspace is shared between authenticated users. The inherited demo Basic header check on legacy REST routes validates header format only, not credentials; database writes use Passport session authentication. Production use would require persistent account/session storage, appropriate authorization, database authentication and TLS.
 
 ## Project layout
 
-- `Dockerfile`, `docker-compose.yml`, `.dockerignore`: container configuration.
-- `src/`: Express server, routes, controllers, views, assets and tests.
-- `scripts/`: seed, smoke tests, and static preview generation/validation.
-- `.github/workflows/`: regression, integration and Pages workflows.
-- `docs/benchmark/`: historical benchmark evidence from HW-08.
+- `src/app.mjs`, `src/server.mjs`: Express setup and server entry point.
+- `src/config/`: Mongoose connection and server lifecycle.
+- `src/models/Article.mjs`, `src/constants/articleFields.mjs`: schema and shared constraints.
+- `src/controllers/mongooseArticleReads.mjs`, `mongooseArticleWrites.mjs`: model-based data access.
+- `src/routes/databaseArticles.mjs`, `src/middlewares/databaseValidation.mjs`: API and input validation.
+- `src/views/`, `src/public/`: server-rendered pages and browser assets.
+- `src/__test__/`: inherited and HW-10 regression tests.
+- `scripts/`: seed, smoke and static preview utilities.
+- `Dockerfile`, `docker-compose.yml`: local container environment.
+- `.github/workflows/`: CI and Pages workflows.
+- `docs/benchmark/`: historical HW-08 measurements, not HW-10 performance results.
 
 Educational project · Andrii Dolzhenko · 2026.

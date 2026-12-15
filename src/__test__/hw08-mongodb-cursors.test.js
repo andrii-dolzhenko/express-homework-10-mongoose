@@ -1,7 +1,10 @@
+import { mockQuery } from './helpers/mongooseQuery.js'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import request from 'supertest'
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 import { app } from '../app.mjs'
+
+const { ObjectId } = Types
 
 const BASE = '/articles/database'
 
@@ -32,7 +35,7 @@ const records = [
 
 let cursor
 let find
-let collection
+let query
 
 function installDatabase(documents = records, failure = null) {
   cursor = {
@@ -50,10 +53,15 @@ function installDatabase(documents = records, failure = null) {
     }
   }
 
-  find = vi.fn().mockReturnValue(cursor)
-  collection = vi.fn().mockReturnValue({ find })
-
-  app.locals.database = { collection }
+  query = mockQuery({
+    cursor,
+    exec: vi.fn().mockImplementation(async () => {
+      if (failure) throw failure
+      return documents
+    })
+  })
+  find = vi.fn().mockReturnValue(query)
+  app.locals.database = { Article: { find } }
 }
 
 function parseNDJSON(response) {
@@ -92,23 +100,19 @@ describe('HW08 MongoDB cursor streaming', () => {
     expect(documents[0]).not.toHaveProperty('password')
 
     expect(cursor.toArray).not.toHaveBeenCalled()
+    expect(query.exec).not.toHaveBeenCalled()
     expect(cursor.close).toHaveBeenCalled()
-    expect(collection).toHaveBeenCalledWith('articles')
   })
 
   it('uses bounded default cursor options', async () => {
     await request(app).get(`${BASE}/cursor`).expect(200)
 
-    expect(find).toHaveBeenCalledWith(
-      {},
-      expect.objectContaining({
-        sort: { _id: 1 },
-        limit: 100,
-        skip: 0,
-        batchSize: 100,
-        maxTimeMS: 10000
-      })
-    )
+    expect(find).toHaveBeenCalledWith({}, expect.any(Object))
+    expect(query.sort).toHaveBeenCalledExactlyOnceWith({ _id: 1 })
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(100)
+    expect(query.skip).toHaveBeenCalledExactlyOnceWith(0)
+    expect(query.cursor).toHaveBeenCalledExactlyOnceWith({ batchSize: 100 })
+    expect(query.maxTimeMS).toHaveBeenCalledExactlyOnceWith(10000)
   })
 
   it('supports exact-match filters and safe projection', async () => {
@@ -123,14 +127,9 @@ describe('HW08 MongoDB cursor streaming', () => {
       })
       .expect(200)
 
-    expect(find).toHaveBeenCalledWith(
-      { category: 'Backend' },
-      expect.objectContaining({
-        projection: { title: 1, _id: 0 },
-        sort: { title: -1, _id: -1 },
-        limit: 1000
-      })
-    )
+    expect(find).toHaveBeenCalledWith({ category: 'Backend' }, { title: 1, _id: 0 })
+    expect(query.sort).toHaveBeenCalledExactlyOnceWith({ title: -1, _id: -1 })
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(1000)
 
     for (const document of parseNDJSON(response)) {
       expect(Object.keys(document)).toEqual(['title'])
@@ -229,12 +228,13 @@ describe('HW08 MongoDB cursor streaming', () => {
     expect(documents[0].title).toBe('Article 1')
     expect(documents[999].title).toBe('Article 1000')
     expect(cursor.toArray).not.toHaveBeenCalled()
+    expect(query.exec).not.toHaveBeenCalled()
     expect(cursor.close).toHaveBeenCalled()
   })
 })
 
 describe('HW08 MongoDB pagination', () => {
-  it('returns bounded JSON using cursor iteration', async () => {
+  it('returns bounded JSON using a lean query', async () => {
     const response = await request(app)
       .get(`${BASE}/paginated`)
       .expect(200)
@@ -246,8 +246,10 @@ describe('HW08 MongoDB pagination', () => {
     })
 
     expect(response.body.documents).toHaveLength(3)
-    expect(cursor.toArray).not.toHaveBeenCalled()
-    expect(cursor.close).toHaveBeenCalled()
+    expect(query.cursor).not.toHaveBeenCalled()
+    expect(query.lean).toHaveBeenCalledTimes(1)
+    expect(query.maxTimeMS).toHaveBeenCalledExactlyOnceWith(10000)
+    expect(query.exec).toHaveBeenCalledTimes(1)
   })
 
   it('passes sort, skip and limit to MongoDB', async () => {
@@ -264,15 +266,10 @@ describe('HW08 MongoDB pagination', () => {
       })
       .expect(200)
 
-    expect(find).toHaveBeenCalledWith(
-      {},
-      expect.objectContaining({
-        sort: { title: 1, _id: 1 },
-        skip: 1,
-        limit: 1,
-        projection: { title: 1, _id: 0 }
-      })
-    )
+    expect(find).toHaveBeenCalledWith({}, { title: 1, _id: 0 })
+    expect(query.sort).toHaveBeenCalledExactlyOnceWith({ title: 1, _id: 1 })
+    expect(query.skip).toHaveBeenCalledExactlyOnceWith(1)
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(1)
 
     expect(response.body).toEqual({
       count: 1,
@@ -296,7 +293,7 @@ describe('HW08 MongoDB pagination', () => {
       documents: []
     })
 
-    expect(cursor.close).toHaveBeenCalled()
+    expect(query.exec).toHaveBeenCalledTimes(1)
   })
 
   it('returns 503 when the database is unavailable', async () => {
@@ -305,7 +302,7 @@ describe('HW08 MongoDB pagination', () => {
     await request(app).get(`${BASE}/paginated`).expect(503)
   })
 
-  it('sanitizes iteration errors and closes the cursor', async () => {
+  it('sanitizes query execution errors', async () => {
     installDatabase([], new Error('Private database error'))
 
     const response = await request(app)
@@ -316,10 +313,10 @@ describe('HW08 MongoDB pagination', () => {
       error: 'Database unavailable'
     })
 
-    expect(cursor.close).toHaveBeenCalled()
+    expect(query.exec).toHaveBeenCalledTimes(1)
   })
 
-  it('handles synchronous cursor creation errors', async () => {
+  it('handles synchronous query creation errors', async () => {
     find.mockImplementation(() => {
       throw new Error('Internal database failure')
     })
@@ -368,7 +365,6 @@ describe('HW08 advanced read validation and security', () => {
           .get(`${BASE}/${endpoint}?${query}`)
           .expect(400)
 
-        expect(collection).not.toHaveBeenCalled()
         expect(find).not.toHaveBeenCalled()
       }
     )
@@ -406,10 +402,8 @@ describe('HW08 advanced read validation and security', () => {
       .get(`${BASE}/cursor?limit=10000`)
       .expect(200)
 
-    expect(find).toHaveBeenCalledWith(
-      {},
-      expect.objectContaining({ limit: 10000 })
-    )
+    expect(find).toHaveBeenCalledWith({}, expect.any(Object))
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(10000)
   })
 
   it('accepts maximum pagination boundaries', async () => {
@@ -417,12 +411,8 @@ describe('HW08 advanced read validation and security', () => {
       .get(`${BASE}/paginated?limit=100&skip=10000`)
       .expect(200)
 
-    expect(find).toHaveBeenCalledWith(
-      {},
-      expect.objectContaining({
-        limit: 100,
-        skip: 10000
-      })
-    )
+    expect(find).toHaveBeenCalledWith({}, expect.any(Object))
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(100)
+    expect(query.skip).toHaveBeenCalledExactlyOnceWith(10000)
   })
 })

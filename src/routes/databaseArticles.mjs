@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import { listDatabaseArticles } from '../controllers/articles.mjs'
 import {
   insertArticle,
   insertArticles,
@@ -7,12 +6,15 @@ import {
   updateDatabaseArticles,
   replaceDatabaseArticle,
   deleteDatabaseArticle,
-  deleteDatabaseArticles,
+  deleteDatabaseArticles
+} from '../controllers/mongooseArticleWrites.mjs'
+import {
+  listDatabaseArticles,
   searchDatabaseArticles,
   streamDatabaseArticles,
   paginateDatabaseArticles,
   getDatabaseArticleStats
-} from '../controllers/databaseArticles.mjs'
+} from '../controllers/mongooseArticleReads.mjs'
 import { requireAuth } from '../middlewares/requireAuth.mjs'
 import {
   requireDatabaseWriteRequest,

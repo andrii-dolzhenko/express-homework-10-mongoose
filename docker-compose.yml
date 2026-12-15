@@ -1,4 +1,4 @@
-name: express-studio-hw09
+name: express-studio-hw10
 
 services:
   app:
@@ -10,7 +10,7 @@ services:
       NODE_ENV: development
       HOST: 0.0.0.0
       MONGODB_URI: mongodb://mongo:27017
-      MONGODB_DB_NAME: express_studio_hw09
+      MONGODB_DB_NAME: express_studio_hw10
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

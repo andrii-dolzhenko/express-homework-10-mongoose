@@ -6,7 +6,7 @@ COOKIE_JAR=$(mktemp)
 RESPONSE=$(mktemp)
 chmod 600 "$COOKIE_JAR" "$RESPONSE"
 RUN_ID=$(node -e 'console.log(require("node:crypto").randomUUID())')
-AUTHOR="HW09 smoke $RUN_ID"
+AUTHOR="HW10 smoke $RUN_ID"
 printf 'Temporary author: %s\n' "$AUTHOR"
 AUTHENTICATED=0
 CLEANED=0
@@ -48,7 +48,7 @@ assert_result() {
 }
 
 request 201 POST "$BASE/auth/register" --data \
-  "{\"email\":\"hw09-$RUN_ID@example.com\",\"password\":\"ExampleOnly123!\"}"
+  "{\"email\":\"hw10-$RUN_ID@example.com\",\"password\":\"ExampleOnly123!\"}"
 
 AUTHENTICATED=1
 

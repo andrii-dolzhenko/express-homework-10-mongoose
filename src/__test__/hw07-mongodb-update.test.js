@@ -4,9 +4,11 @@ import {
   beforeEach, afterEach, vi
 } from 'vitest'
 import request from 'supertest'
-import { ObjectId } from 'mongodb'
+import { Types } from 'mongoose'
 import { app } from '../app.mjs'
 import { accounts } from '../data/accounts.mjs'
+
+const { ObjectId } = Types
 
 const ROUTE = '/articles/database'
 const ID = '507f1f77bcf86cd799439011'
@@ -26,7 +28,6 @@ const BULK_UPDATE = {
 
 let agent
 let email
-let collection
 let updateOne
 let updateMany
 let replaceOne
@@ -63,15 +64,13 @@ describe('HW07 MongoDB update and replace operations', () => {
       modifiedCount: 1
     })
 
-    collection = vi.fn().mockReturnValue({
-      updateOne,
-      updateMany,
-      replaceOne
-    })
-
     app.locals.database = {
       databaseName: 'express_studio_hw07',
-      collection
+      Article: {
+        updateOne,
+        updateMany,
+        replaceOne
+      }
     }
   })
 
@@ -91,12 +90,10 @@ describe('HW07 MongoDB update and replace operations', () => {
       modifiedCount: 1
     })
 
-    expect(collection).toHaveBeenCalledExactlyOnceWith('articles')
-
     expect(updateOne).toHaveBeenCalledExactlyOnceWith(
       { _id: new ObjectId(ID) },
       { $set: { title: 'Updated title' } },
-      { upsert: false }
+      { upsert: false, runValidators: true, w: 1 }
     )
   })
 
@@ -109,7 +106,7 @@ describe('HW07 MongoDB update and replace operations', () => {
     expect(updateOne).toHaveBeenCalledExactlyOnceWith(
       { _id: new ObjectId(ID) },
       { $set: { title: 'Updated title', author: 'Studio' } },
-      { upsert: false }
+      { upsert: false, runValidators: true, w: 1 }
     )
   })
 
@@ -160,7 +157,7 @@ describe('HW07 MongoDB update and replace operations', () => {
     expect(updateMany).toHaveBeenCalledExactlyOnceWith(
       BULK_UPDATE.filter,
       { $set: BULK_UPDATE.update },
-      { upsert: false }
+      { upsert: false, runValidators: true, w: 1 }
     )
 
     expect(updateOne).not.toHaveBeenCalled()
@@ -181,7 +178,7 @@ describe('HW07 MongoDB update and replace operations', () => {
     expect(updateMany).toHaveBeenCalledExactlyOnceWith(
       { category: 'Database', author: 'Express Studio' },
       { $set: { category: 'Backend' } },
-      { upsert: false }
+      { upsert: false, runValidators: true, w: 1 }
     )
   })
 
@@ -208,7 +205,7 @@ describe('HW07 MongoDB update and replace operations', () => {
     expect(replaceOne).toHaveBeenCalledExactlyOnceWith(
       { _id: new ObjectId(ID) },
       ARTICLE,
-      { upsert: false }
+      { upsert: false, runValidators: true, w: 1 }
     )
   })
 
@@ -231,7 +228,9 @@ describe('HW07 MongoDB update and replace operations', () => {
         .send({ title: 'Updated' })
 
       expect(response.status).toBe(400)
-      expect(collection).not.toHaveBeenCalled()
+      expect(updateOne).not.toHaveBeenCalled()
+      expect(updateMany).not.toHaveBeenCalled()
+      expect(replaceOne).not.toHaveBeenCalled()
     }
   )
 
@@ -250,7 +249,9 @@ describe('HW07 MongoDB update and replace operations', () => {
     const response = await write('patch').send(body)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(updateOne).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(replaceOne).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -269,7 +270,9 @@ describe('HW07 MongoDB update and replace operations', () => {
       .send(body)
 
     expect(response.status).toBe(400)
-    expect(collection).not.toHaveBeenCalled()
+    expect(updateOne).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(replaceOne).not.toHaveBeenCalled()
   })
 
   test('rejects incomplete replacement documents', async () => {
@@ -300,7 +303,9 @@ describe('HW07 MongoDB update and replace operations', () => {
       .send(body)
 
     expect(response.status).toBe(401)
-    expect(collection).not.toHaveBeenCalled()
+    expect(updateOne).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(replaceOne).not.toHaveBeenCalled()
   })
 
   test('requires the database request header', async () => {
@@ -308,7 +313,9 @@ describe('HW07 MongoDB update and replace operations', () => {
       .send({ title: 'Updated' })
 
     expect(response.status).toBe(403)
-    expect(collection).not.toHaveBeenCalled()
+    expect(updateOne).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(replaceOne).not.toHaveBeenCalled()
   })
 
   test('rejects cross-site replacement requests', async () => {
@@ -317,7 +324,9 @@ describe('HW07 MongoDB update and replace operations', () => {
       .send(ARTICLE)
 
     expect(response.status).toBe(403)
-    expect(collection).not.toHaveBeenCalled()
+    expect(updateOne).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(replaceOne).not.toHaveBeenCalled()
   })
 
   test('rejects non-JSON bulk updates', async () => {
@@ -326,7 +335,9 @@ describe('HW07 MongoDB update and replace operations', () => {
       .send(BULK_UPDATE)
 
     expect(response.status).toBe(415)
-    expect(collection).not.toHaveBeenCalled()
+    expect(updateOne).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(replaceOne).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -430,6 +441,8 @@ describe('HW07 MongoDB update and replace operations', () => {
       .send({ title: 'Updated' })
 
     expect(response.status).toBe(401)
-    expect(collection).not.toHaveBeenCalled()
+    expect(updateOne).not.toHaveBeenCalled()
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(replaceOne).not.toHaveBeenCalled()
   })
 })

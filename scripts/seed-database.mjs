@@ -1,13 +1,14 @@
-import { MongoClient, ObjectId } from 'mongodb'
+import mongoose from 'mongoose'
+import { connectMongooseDatabase } from '../src/config/mongooseDatabase.mjs'
 
 const uri = process.env.MONGODB_URI
 const databaseName = process.env.MONGODB_DB_NAME
 
 if (
   uri !== 'mongodb://mongo:27017' ||
-  databaseName !== 'express_studio_hw09'
+  databaseName !== 'express_studio_hw10'
 ) {
-  throw new Error('Seed script requires the HW09 Docker database')
+  throw new Error('Seed script requires the HW10 Docker database')
 }
 
 const groups = [
@@ -59,7 +60,7 @@ const documents = groups.flatMap(([category, articles]) =>
     const position = index++
 
     return {
-      _id: new ObjectId(
+      _id: new mongoose.Types.ObjectId(
         '090000000000000000' +
         (position + 1).toString(16).padStart(6, '0')
       ),
@@ -71,25 +72,24 @@ const documents = groups.flatMap(([category, articles]) =>
   })
 )
 
-const client = new MongoClient(uri, {
-  serverSelectionTimeoutMS: 10000
-})
+const { client, db: { Article } } = await connectMongooseDatabase()
 
 try {
-  await client.connect()
+  // bulkWrite updateOne operations do not run document validators.
+  // Validate every seed document before issuing any writes.
+  for (const document of documents) {
+    await new Article(document).validate()
+  }
 
-  const collection = client
-    .db(databaseName)
-    .collection('articles')
-
-  const result = await collection.bulkWrite(
+  const result = await Article.bulkWrite(
     documents.map(document => ({
       updateOne: {
         filter: { _id: document._id },
         update: { $setOnInsert: document },
         upsert: true
       }
-    }))
+    })),
+    { ordered: true }
   )
 
   console.log(JSON.stringify({
@@ -97,7 +97,7 @@ try {
     seedDocuments: documents.length,
     inserted: result.upsertedCount,
     existing: result.matchedCount,
-    totalArticles: await collection.countDocuments({})
+    totalArticles: await Article.countDocuments({})
   }, null, 2))
 } finally {
   await client.close()

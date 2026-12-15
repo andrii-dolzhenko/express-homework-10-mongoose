@@ -8,7 +8,7 @@ for run in 1 2; do
     const assert = require("node:assert/strict")
     const result = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
     console.log(result)
-    assert.equal(result.database, "express_studio_hw09")
+    assert.equal(result.database, "express_studio_hw10")
     assert.equal(result.seedDocuments, 20)
     assert.equal(result.totalArticles, 20)
     assert.equal(result.inserted + result.existing, 20)
@@ -19,7 +19,7 @@ for run in 1 2; do
   ' "$run"
 done
 
-test "$(curl -fsS --max-time 15 "$BASE/")" = 'Welcome to Express Studio - Docker and MongoDB'
+test "$(curl -fsS --max-time 15 "$BASE/")" = 'Welcome to Express Studio - Mongoose ODM'
 for route in /demo /demo/icon /users /articles /articles/database /articles/database/search /favicon.ico /assets/favicon.svg; do
   test "$(curl -fsS --max-time 15 "$BASE$route" -o /dev/null -w '%{http_code}')" = 200
   printf 'HTTP check: %s PASS\n' "$route"
