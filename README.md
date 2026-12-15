@@ -122,13 +122,44 @@ Example document as returned by the API:
 | `category_1__id_1` | `{ category: 1, _id: 1 }` | Category filtering and stable category ordering |
 | `author_1__id_1` | `{ author: 1, _id: 1 }` | Author filtering and stable author ordering |
 
-The three compound indexes are declared on the schema. The ObjectId tie-breaker provides deterministic ordering for equal text values. Index presence was verified in Docker and Atlas; this is not a claim that every query uses an index or that performance has been benchmarked.
+The three compound indexes are declared on the schema. The ObjectId tie-breaker provides deterministic ordering for equal text values. Index presence was verified in Docker and Atlas. Execution plans for representative queries were additionally verified in Docker.
 
 Inspect indexes in Docker:
 
 ```bash
 docker compose exec -T mongo mongosh --quiet --eval 'db.getSiblingDB("express_studio_hw10").articles.getIndexes()'
 ```
+
+### Index execution plans
+
+Verified on December 15, 2026, using MongoDB 8.0.40 in Docker and the
+existing 20-document dataset. Queries were executed through the Mongoose
+Article model using `explain('executionStats')`.
+
+Each query was tested with a forced natural scan, automatic query
+planning and an explicit index hint.
+
+| Filter | Returned | Natural scan: docs examined | Automatic: docs examined | Index hint: docs examined | Reduction |
+|---|---:|---:|---:|---:|---:|
+| title = Docker Fundamentals | 1 | 20 | 1 | 1 | 95% |
+| category = Docker | 6 | 20 | 6 | 6 | 70% |
+| author = Alex Morgan | 4 | 20 | 4 | 4 | 80% |
+| Total | 11 | 60 | 11 | 11 | 81.67% |
+
+All natural scans used `SORT` and `COLLSCAN`. Automatic and hinted
+queries used `FETCH` and `IXSCAN` without a separate sorting stage.
+
+The optimizer selected an index for all three representative queries.
+For both automatic and hinted plans, `totalDocsExamined`,
+`totalKeysExamined` and `nReturned` were equal.
+
+Execution times ranged from 0 to 1 ms. This small dataset does not
+support a reliable latency improvement claim or a general performance
+benchmark. The results demonstrate index applicability and reduced
+document scanning for the tested queries.
+
+All nine query plans completed successfully. The collection retained
+its 20 documents, and the Mongoose connection was closed.
 
 ## Data access refactoring
 
